@@ -10,6 +10,112 @@
 // =============================================================================
 
 #include "agg-commands.h"
+#include <algorithm>  // For std::sort, std::min, std::max
+
+#define GRADIENT_COLORS 4 //1024
+
+struct Stop {
+    agg::rgba8 color;
+    double offset;
+};
+
+template<class Array>
+int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_index) {
+    REBCNT  type;
+    REBCNT& index = *p_index;
+    std::vector<Stop> stops;
+    agg::rgba8 color1, color2;
+    unsigned idx = index;
+    unsigned size = array.size();
+    unsigned start, end, len = 0;
+    Stop st;
+
+    // First try, if the array is just from tuples...
+    for(idx = index; RXT_TUPLE == RL_GET_VALUE(block, idx, &arg[0]) ;idx++){}
+
+    len = idx - index;
+    printf("%u %u num tuples: %u\n", idx, index, len);
+    
+    if (len == 0) return false; // the block must start with tuple!
+    if (len > 1) {
+        // expect data in format [tuple1 tuple2 ... tupleN]
+        stops.reserve(len);
+        double increment = 1.0 / (double)(len - 1);
+        double offset = 0.0;
+        printf("increment: %lf\n", increment);
+        for(;;){
+            type = RL_GET_VALUE(block, index, &arg[0]);
+            if (type != RXT_TUPLE) break;
+            st.color = ARG_COLOR(0);
+            st.offset = offset;
+            offset += increment;
+            stops.push_back(st);
+            index++;
+        }
+    } else {
+        // expect data with offsets: [tuple1 offset1 tuple2 offset2 ...]
+        stops.reserve(len / 2);
+        for(;;){
+            type = RL_GET_VALUE(block, index, &arg[0]);
+            if (type != RXT_TUPLE) break;
+            st.color = ARG_COLOR(0);
+            type = RL_GET_VALUE(block, index+1, &arg[1]);
+            if (!TYPE_IS_NUMBER) {
+                // The last missing number may be interpreted like 1.0
+                st.offset = 1.0;
+                stops.push_back(st);
+                break;
+            }
+
+            st.offset = ARG_NUMBER(1);
+            printf("color offs: %lf\n", st.offset);
+            stops.push_back(st);
+            index += 2;
+        }
+    }
+
+    if (stops.size() < 2) {
+        // In case that there is just one color, add a transparent one
+        st.color = Agg2D::Color(255,255,255,0);
+        st.offset = 1.0;
+        stops.push_back(st);    
+        // This code may be use to clear the array completely:
+        //while(idx < array.size()) array[idx++] = Agg2D::Color(255,255,255,0);
+    } else {
+        // Sort stops according offsets.
+        std::sort(stops.begin(), stops.end(), [](const Stop& a, const Stop& b) {
+            return a.offset < b.offset;
+        });
+    }
+    // Validate edge offsets.
+    stops[0].offset = std::max(0.0, stops[0].offset);
+    stops.back().offset = std::min(1.0, stops.back().offset);
+
+    printf("array size:%u\n", array.size());
+    // Populate array:
+    start = static_cast<unsigned>(size * stops[0].offset);
+    idx = 0;
+    while(idx < start) array[idx++] = stops[0].color;
+    for(size_t s = 0; s < stops.size() - 1 && idx < size; ++s) {
+        start = static_cast<unsigned>(size * stops[s].offset);
+        end = static_cast<unsigned>(size * stops[s+1].offset);
+        unsigned len = end - start;
+        if (len <= 0) continue;
+        double k = 1.0 / len;
+        color1 = stops[s].color;
+        color2 = stops[s+1].color;
+        for(unsigned j = 0; j < len; ++j) {
+            array[idx++] = color1.gradient(color2, double(idx - start) * k);
+        }
+    }
+    // Use the last color to fill the rest if needed.
+    while(idx < array.size()) array[idx++] = stops.back().color;
+    puts("array done");
+    return true;
+}
+
+
+
 
 void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
     REBCNT cmd_pos, cmd, type;
@@ -52,12 +158,64 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             }
             else if (type == RXT_LIT_WORD) {
                 word = RL_FIND_WORD(agg_arg_words, arg[0].int32a);
-                if (word == W_ARG_LINEAR) {
-                    puts("TODO... linear gradient");
+                if (word == W_ARG_LINEAR || word == W_ARG_RADIAL || word == W_ARG_CONIC) {
+                    RESOLVE_ARG(0)
+                    if (type == RXT_LIT_WORD) {
+                        Agg2D::AdaptorType spread;
+                        switch (RL_FIND_WORD(agg_arg_words, arg[0].int32a)) {
+                        case W_ARG_PAD:     spread = Agg2D::AdaptorPad;     break;
+                        case W_ARG_REPEAT:  spread = Agg2D::AdaptorRepeat;  break;
+                        case W_ARG_REFLECT: spread = Agg2D::AdaptorReflect; break;
+                        default: goto error;
+                        }
+                        gc->fillGradientAdaptor(spread);
+                        // next value...
+                        RESOLVE_ARG(0)
+                    }
+                    if (type == RXT_BLOCK) {
+                        // tuple/number pairs to populate the color array
+                        agg::pod_array<Agg2D::Color> ga(GRADIENT_COLORS);
+                        REBCNT idx = ARG_INDEX(0);
+                        if (fill_color_array_multistop(ga, ARG_SERIES(0), &idx)) {
+                            gc->fillGradient(ga);
+                        }
+                        else {
+                            // report that the block was not valid?
+                        }
+                        // next value...
+                        RESOLVE_ARG(0)
+                    } else if (type == RXT_TUPLE) {
+                        // For Red's compatibility colors directly in commands block
+                        index--;
+                        agg::pod_array<Agg2D::Color> ga(GRADIENT_COLORS);
+                        if (fill_color_array_multistop(ga, cmds, &index)) {
+                            gc->fillGradient(ga);
+                            RESOLVE_ARG(0)
+                        }
+                        
+                    }
+                    // Offset must be a pair.
+                    if (type != RXT_PAIR) goto error;
+                    // The rest depends on type of the gradient...
+                    switch (word) {
+                    case W_ARG_LINEAR:
+                        RESOLVE_ARG_PAIR(1)  // ending point
+                        //TODO: start/end could be optional like in Red
+                        gc->fillGradient(Agg2D::RTGradientLinear, ARG_PAIR(0), ARG_PAIR(1));
+                        break;
+                    case W_ARG_RADIAL:
+                        RESOLVE_ARG_NUMBER(1)  // radius
+                        gc->fillGradient(Agg2D::RTGradientRadial,ARG_PAIR(0), ARG_NUMBER(1));
+                        break;
+                    case W_ARG_CONIC:
+                        gc->fillGradient(Agg2D::RTGradientConic,ARG_PAIR(0));
+                        break;
+                    }
                 }
                 else goto error;
             }
             else goto error;
+            puts("aaa");
             break;
 
         ///////////////////////////////////////////////////////////////////////////
@@ -70,6 +228,63 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             }
             else if (type == RXT_LOGIC || type == RXT_NONE) {
                 gc->lineColor(ARG_BOOL(0));     // true=enabled false=disabled
+            }
+            else if (type == RXT_LIT_WORD) {
+                word = RL_FIND_WORD(agg_arg_words, arg[0].int32a);
+                if (word == W_ARG_LINEAR || word == W_ARG_RADIAL || word == W_ARG_CONIC) {
+                    RESOLVE_ARG(0)
+                    if (type == RXT_LIT_WORD) {
+                        Agg2D::AdaptorType spread;
+                        switch (RL_FIND_WORD(agg_arg_words, arg[0].int32a)) {
+                        case W_ARG_PAD:     spread = Agg2D::AdaptorPad;     break;
+                        case W_ARG_REPEAT:  spread = Agg2D::AdaptorRepeat;  break;
+                        case W_ARG_REFLECT: spread = Agg2D::AdaptorReflect; break;
+                        default: goto error;
+                        }
+                        gc->lineGradientAdaptor(spread);
+                        // next value...
+                        RESOLVE_ARG(0)
+                    }
+                    if (type == RXT_BLOCK) {
+                        // tuple/number pairs to populate the color array
+                        agg::pod_array<Agg2D::Color> ga(GRADIENT_COLORS);
+                        REBCNT idx = ARG_INDEX(0);
+                        if (fill_color_array_multistop(ga, ARG_SERIES(0), &idx)) {
+                            gc->lineGradient(ga);
+                        }
+                        else {
+                            // report that the block was not valid?
+                        }
+                        // next value...
+                        RESOLVE_ARG(0)
+                    } else {
+                        // For Red's compatibility colors directly in commands block
+                        index--;
+                        agg::pod_array<Agg2D::Color> ga(GRADIENT_COLORS);
+                        if (fill_color_array_multistop(ga, cmds, &index)) {
+                            gc->lineGradient(ga);
+                        }
+                        RESOLVE_ARG(0)
+                    }
+                    // Offset must be a pair.
+                    if (type != RXT_PAIR) goto error;
+                    // The rest depends on type of the gradient...
+                    switch (word) {
+                    case W_ARG_LINEAR:
+                        RESOLVE_ARG_PAIR(1)  // ending point
+                        //TODO: start/end could be optional like in Red
+                        gc->lineGradient(Agg2D::RTGradientLinear, ARG_PAIR(0), ARG_PAIR(1));
+                        break;
+                    case W_ARG_RADIAL:
+                        RESOLVE_ARG_NUMBER(1)  // radius
+                        gc->lineGradient(Agg2D::RTGradientRadial,ARG_PAIR(0), ARG_NUMBER(1));
+                        break;
+                    case W_ARG_CONIC:
+                        gc->lineGradient(Agg2D::RTGradientConic,ARG_PAIR(0));
+                        break;
+                    }
+                }
+                else goto error;
             }
             else goto error;
             break;
@@ -276,8 +491,8 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             }
             /// Block of pair coordinates
             else if (type == RXT_BLOCK) {
-                ser = (REBSER*)arg[0].series;
-                num = arg[0].index;
+                ser = ARG_SERIES(0);
+                num = ARG_INDEX(0);
                 type = RL_GET_VALUE(ser, num, &arg[0]);
                 if (RXT_PAIR != type) goto error;
                 gc->moveTo(ARG_PAIR(0));
@@ -289,11 +504,11 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             }
             else goto error;
             if (cmd == W_CMD_LINE) {
-                gc->drawPath(Agg2D::StrokeOnly);
+                gc->drawPath(Agg2D::StrokeFlag);
             }
             else {
                 gc->closePolygon();
-                gc->drawPath();
+                gc->drawPath(Agg2D::FillAndStrokeFlag);
             }
             break;
 
@@ -313,7 +528,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 gc->cubicCurveTo(ARG_PAIR(1), ARG_PAIR(2), ARG_PAIR(3));
                 index += 3;
             }
-            gc->drawPath(Agg2D::FillAndStroke);
+            gc->drawPath(Agg2D::FillAndStrokeFlag);
             break;
 
         ///////////////////////////////////////////////////////////////////////////

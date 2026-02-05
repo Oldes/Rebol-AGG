@@ -75,8 +75,6 @@ Agg2D::Agg2D() :
 
     m_pointRadius(2,2),
 
-    m_fillGradientFlag(Solid),
-    m_lineGradientFlag(Solid),
     m_fillGradientMatrix(),
     m_lineGradientMatrix(),
     m_fillGradientD1(0.0),
@@ -102,6 +100,7 @@ Agg2D::Agg2D() :
 
     m_linearGradientFunction(),
     m_radialGradientFunction(),
+    m_conicGradientFunction(),
 
     m_lineWidth(1),
     m_evenOddFlag(false),
@@ -285,7 +284,7 @@ void Agg2D::fillAll()
     m_path.line_to(w, h);
     m_path.line_to(0, h);
     m_path.close_polygon();
-    drawPath(FillOnly);
+    drawPath(FillFlag);
     transformations(saved);
 }
 
@@ -484,7 +483,6 @@ void Agg2D::fillColor(bool hasFill)
 void Agg2D::fillColor(Color c)
 {
     m_fillColor = c;
-    m_fillGradientFlag = Solid;
     m_hasFill = c.a > 0;
     m_fillType = Agg2D::RTColor;
 }
@@ -512,7 +510,6 @@ void Agg2D::lineColor(bool hasStroke)
 void Agg2D::lineColor(Color c)
 {
     m_lineColor = c;
-    m_lineGradientFlag = Solid;
     m_hasStroke = c.a > 0;
     m_strokeType = Agg2D::RTColor;
 }
@@ -544,6 +541,122 @@ Agg2D::Color Agg2D::lineColor() const
     return m_lineColor;
 }
 
+
+//------------------------------------------------------------------------
+void Agg2D::fillGradient(agg::pod_array<Agg2D::Color> ga)
+{
+    unsigned size = ga.size();
+    m_fillGradient.resize(size);
+    for (unsigned i = 0; i < size; i++)
+    {
+        m_fillGradient[i] = ga[i];
+    }
+}
+
+//------------------------------------------------------------------------
+void Agg2D::lineGradient(agg::pod_array<Agg2D::Color> ga)
+{
+    unsigned size = ga.size();
+    m_lineGradient.resize(size);
+    for (unsigned i = 0; i < size; i++)
+    {
+        m_lineGradient[i] = ga[i];
+    }
+}
+
+//------------------------------------------------------------------------
+void Agg2D::fillGradientAdaptor(AdaptorType type)
+{
+    m_fillGradientAdaptor = type;
+}
+
+//------------------------------------------------------------------------
+void Agg2D::lineGradientAdaptor(AdaptorType type)
+{
+    m_lineGradientAdaptor = type;
+}
+
+//------------------------------------------------------------------------
+void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b)
+{
+    m_fillGradientMatrix.reset();
+    m_fillGradientD1 = 0;
+    switch (type) {
+    case RTGradientLinear:
+        {
+            double angle = atan2(b-y, a-x);
+            m_fillGradientMatrix *= agg::trans_affine_rotation(angle);
+            m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
+            m_fillGradientMatrix *= m_transform;
+            m_fillGradientD2 = sqrt((a-x) * (a-x) + (b-y) * (b-y));
+            break;
+        }
+    case RTGradientRadial:
+        {
+            printf("fillRadialGradient %lf %lf radius: %lf\n", x, y, a);
+            m_fillGradientD2 = worldToScreen(a);
+            worldToScreen(x, y);
+            m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
+            break;
+        }
+    case RTGradientConic:
+        {
+            printf("fillConicGradient %lf %lf\n", x, y);
+            m_fillGradientD2 = worldToScreen(1000);
+            worldToScreen(x, y);
+            m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
+            break;
+        }
+    }
+    m_fillGradientMatrix.invert();
+    m_fillType = type;
+    m_hasFill = true;
+    printf("fillGradient\n");
+}
+
+//------------------------------------------------------------------------
+void Agg2D::lineGradient(RenderType type, double x, double y, double a, double b)
+{
+    m_lineGradientMatrix.reset();
+    m_lineGradientD1 = 0;
+    switch (type) {
+    case RTGradientLinear:
+        {
+            double angle = atan2(b-y, a-x);
+            m_lineGradientMatrix *= agg::trans_affine_rotation(angle);
+            m_lineGradientMatrix *= agg::trans_affine_translation(x, y);
+            m_lineGradientMatrix *= m_transform;
+            m_lineGradientD2 = sqrt((a-x) * (a-x) + (b-y) * (b-y));
+            break;
+        }
+    case RTGradientRadial:
+        {
+            m_lineGradientD2 = worldToScreen(a);
+            worldToScreen(x, y);
+            m_lineGradientMatrix *= agg::trans_affine_translation(x, y);
+            break;
+        }
+    case RTGradientConic:
+        {
+            m_lineGradientD2 = worldToScreen(1000);
+            worldToScreen(x, y);
+            m_lineGradientMatrix *= agg::trans_affine_translation(x, y);
+            break;
+        }
+    }
+    m_lineGradientMatrix.invert();
+    m_strokeType = type;
+    m_hasStroke = true;
+}
+
+
+//------------------------------------------------------------------------
+void Agg2D::fillLinearGradient(double x1, double y1, double x2, double y2)
+{
+    fillGradient(Agg2D::RTGradientLinear, x1, y1, x2, y2);
+}
+
+
 //------------------------------------------------------------------------
 void Agg2D::fillLinearGradient(double x1, double y1, double x2, double y2, Color c1, Color c2, double profile)
 {
@@ -564,19 +677,22 @@ void Agg2D::fillLinearGradient(double x1, double y1, double x2, double y2, Color
     {
         m_fillGradient[i] = c2;
     }
-    double angle = atan2(y2-y1, x2-x1);
-    m_fillGradientMatrix.reset();
-    m_fillGradientMatrix *= agg::trans_affine_rotation(angle);
-    m_fillGradientMatrix *= agg::trans_affine_translation(x1, y1);
-    m_fillGradientMatrix *= m_transform;
-    m_fillGradientMatrix.invert();
-    m_fillGradientD1 = 0.0;
-    m_fillGradientD2 = sqrt((x2-x1) * (x2-x1) + (y2-y1) * (y2-y1));
-    m_fillGradientFlag = Linear;
-    m_fillColor = Color(0,0,0);  // Set some real color
+    fillGradient(Agg2D::RTGradientLinear, x1, y1, x2, y2);
 }
 
 
+//------------------------------------------------------------------------
+void Agg2D::lineLinearGradient(double x1, double y1, double x2, double y2)
+{
+    double angle = atan2(y2-y1, x2-x1);
+    m_lineGradientMatrix.reset();
+    m_lineGradientMatrix *= agg::trans_affine_rotation(angle);
+    m_lineGradientMatrix *= agg::trans_affine_translation(x1, y1);
+    m_fillGradientMatrix *= m_transform;
+    m_lineGradientMatrix.invert();
+    m_lineGradientD1 = 0;
+    m_lineGradientD2 = sqrt((x2-x1) * (x2-x1) + (y2-y1) * (y2-y1));
+}
 //------------------------------------------------------------------------
 void Agg2D::lineLinearGradient(double x1, double y1, double x2, double y2, Color c1, Color c2, double profile)
 {
@@ -597,16 +713,7 @@ void Agg2D::lineLinearGradient(double x1, double y1, double x2, double y2, Color
     {
         m_lineGradient[i] = c2;
     }
-    double angle = atan2(y2-y1, x2-x1);
-    m_lineGradientMatrix.reset();
-    m_lineGradientMatrix *= agg::trans_affine_rotation(angle);
-    m_lineGradientMatrix *= agg::trans_affine_translation(x1, y1);
-    m_fillGradientMatrix *= m_transform;
-    m_lineGradientMatrix.invert();
-    m_lineGradientD1 = 0;
-    m_lineGradientD2 = sqrt((x2-x1) * (x2-x1) + (y2-y1) * (y2-y1));
-    m_lineGradientFlag = Linear;
-    m_lineColor = Color(0,0,0);  // Set some real color
+    lineLinearGradient(x1, y1, x2, y2);
 }
 
 
@@ -636,8 +743,6 @@ void Agg2D::fillRadialGradient(double x, double y, double r, Color c1, Color c2,
     m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
     m_fillGradientMatrix.invert();
     m_fillGradientD1 = 0;
-    m_fillGradientFlag = Radial;
-    m_fillColor = Color(0,0,0);  // Set some real color
 }
 
 
@@ -667,10 +772,23 @@ void Agg2D::lineRadialGradient(double x, double y, double r, Color c1, Color c2,
     m_lineGradientMatrix *= agg::trans_affine_translation(x, y);
     m_lineGradientMatrix.invert();
     m_lineGradientD1 = 0;
-    m_lineGradientFlag = Radial;
-    m_lineColor = Color(0,0,0);  // Set some real color
 }
 
+
+//------------------------------------------------------------------------
+void Agg2D::fillRadialGradient(double x, double y, double r)
+{
+    printf("fillRadialGradient %lf %lf %lf\n", x, y, r);
+    m_fillGradientD2 = worldToScreen(r);
+    worldToScreen(x, y);
+    m_fillGradientMatrix.reset();
+    m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
+    m_fillGradientMatrix.invert();
+    m_fillGradientD1 = 0;
+
+    m_fillType = Agg2D::RTGradientRadial;
+    m_hasFill = true;   
+}
 
 //------------------------------------------------------------------------
 void Agg2D::fillRadialGradient(double x, double y, double r, Color c1, Color c2, Color c3)
@@ -684,15 +802,24 @@ void Agg2D::fillRadialGradient(double x, double y, double r, Color c1, Color c2,
     {
         m_fillGradient[i] = c2.gradient(c3, double(i - 128) / 127.0);
     }
-    m_fillGradientD2 = worldToScreen(r);
+    fillRadialGradient(x, y, r);
+}
+
+
+//------------------------------------------------------------------------
+void Agg2D::fillConicGradient(double x, double y)
+{
+    m_fillGradientD2 = worldToScreen(1000);
     worldToScreen(x, y);
     m_fillGradientMatrix.reset();
     m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
     m_fillGradientMatrix.invert();
     m_fillGradientD1 = 0;
-    m_fillGradientFlag = Radial;
-    m_fillColor = Color(0,0,0);  // Set some real color
+
+    m_fillType = Agg2D::RTGradientConic;
+    m_hasFill = true;   
 }
+
 
 
 //------------------------------------------------------------------------
@@ -713,19 +840,6 @@ void Agg2D::lineRadialGradient(double x, double y, double r, Color c1, Color c2,
     m_lineGradientMatrix *= agg::trans_affine_translation(x, y);
     m_lineGradientMatrix.invert();
     m_lineGradientD1 = 0;
-    m_lineGradientFlag = Radial;
-    m_lineColor = Color(0,0,0);  // Set some real color
-}
-
-
-void Agg2D::fillRadialGradient(double x, double y, double r)
-{
-    m_fillGradientD2 = worldToScreen(r);
-    worldToScreen(x, y);
-    m_fillGradientMatrix.reset();
-    m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
-    m_fillGradientMatrix.invert();
-    m_fillGradientD1 = 0;
 }
 
 
@@ -822,7 +936,7 @@ void Agg2D::line(double x1, double y1, double x2, double y2)
 {
     m_path.remove_all();
     addLine(x1, y1, x2, y2);
-    drawPath(StrokeOnly);
+    drawPath(StrokeFlag);
 }
 
 
@@ -849,7 +963,7 @@ void Agg2D::triangle(double x1, double y1, double x2, double y2, double x3, doub
     m_path.line_to(x2, y2);
     m_path.line_to(x3, y3);
     m_path.close_polygon();
-    drawPath(FillAndStroke);
+    drawPath(FillAndStrokeFlag);
 }
 
 
@@ -862,7 +976,7 @@ void Agg2D::rectangle(double x1, double y1, double x2, double y2)
     m_path.line_to(x2, y2);
     m_path.line_to(x1, y2);
     m_path.close_polygon();
-    drawPath(FillAndStroke);
+    drawPath(FillAndStrokeFlag);
 }
 
 
@@ -876,7 +990,7 @@ void Agg2D::roundedRect(double x1, double y1, double x2, double y2, double r)
     // JME audit
     //m_path.add_path(rc, 0, false);
     m_path.concat_path(rc,0);
-    drawPath(FillAndStroke);
+    drawPath(FillAndStrokeFlag);
 }
 
 
@@ -891,7 +1005,7 @@ void Agg2D::roundedRect(double x1, double y1, double x2, double y2, double rx, d
     rc.normalize_radius();
     //m_path.add_path(rc, 0, false);
     m_path.concat_path(rc,0); // JME
-    drawPath(FillAndStroke);
+    drawPath(FillAndStrokeFlag);
 }
 
 
@@ -909,7 +1023,7 @@ void Agg2D::roundedRect(double x1, double y1, double x2, double y2,
     rc.approximation_scale(worldToScreen(1.0) * g_approxScale);
     //m_path.add_path(rc, 0, false);
     m_path.concat_path(rc,0); // JME
-    drawPath(FillAndStroke);
+    drawPath(FillAndStrokeFlag);
 }
 
 
@@ -921,7 +1035,7 @@ void Agg2D::ellipse(double cx, double cy, double rx, double ry)
     //m_path.add_path(arc, 0, false);
     m_path.concat_path(arc,0); // JME
     m_path.close_polygon();
-    drawPath(FillAndStroke);
+    drawPath(FillAndStrokeFlag);
 }
 
 
@@ -945,7 +1059,7 @@ void Agg2D::arc(double cx, double cy, double rx, double ry, double start, double
         // Line to start.
         m_path.line_to(cx + rx * cos(start), cy + ry * sin(start));
     }
-    drawPath(FillAndStroke);
+    drawPath(FillAndStrokeFlag);
 }
 
 
@@ -967,7 +1081,7 @@ void Agg2D::star(double cx, double cy, double r1, double r2, double startAngle, 
         a += da;
     }
     closePolygon();
-    drawPath(FillAndStroke);
+    drawPath(FillAndStrokeFlag);
 }
 
 
@@ -977,7 +1091,7 @@ void Agg2D::curve(double x1, double y1, double x2, double y2, double x3, double 
     m_path.remove_all();
     m_path.move_to(x1, y1);
     m_path.curve3(x2, y2, x3, y3);
-    drawPath(StrokeOnly);
+    drawPath(StrokeFlag);
 }
 
 
@@ -987,7 +1101,7 @@ void Agg2D::curve(double x1, double y1, double x2, double y2, double x3, double 
     m_path.remove_all();
     m_path.move_to(x1, y1);
     m_path.curve4(x2, y2, x3, y3, x4, y4);
-    drawPath(StrokeOnly);
+    drawPath(StrokeFlag);
 }
 
 
@@ -998,7 +1112,7 @@ void Agg2D::polygon(double* xy, int numPoints)
     //m_path.add_poly(xy, numPoints);
     m_path.concat_poly(xy,0,true); // JME
     closePolygon();
-    drawPath(FillAndStroke);
+    drawPath(FillAndStrokeFlag);
 }
 
 
@@ -1008,7 +1122,7 @@ void Agg2D::polyline(double* xy, int numPoints)
     m_path.remove_all();
     //m_path.add_poly(xy, numPoints);
 	m_path.concat_poly(xy,0,true); // JME
-    drawPath(StrokeOnly);
+    drawPath(StrokeFlag);
 }
 
 
@@ -1018,7 +1132,7 @@ void Agg2D::path(agg::path_storage *path)
     if (path) {
         m_path.remove_all();
         m_path.concat_path(*path);
-        drawPath(FillAndStroke);
+        drawPath(FillAndStrokeFlag);
     }
 }
 
@@ -1194,7 +1308,7 @@ void Agg2D::text(double x, double y, const char* str, bool roundOff, double ddx,
                 m_path.remove_all();
                 //m_path.add_path(tr, 0, false);
 				m_path.concat_path(tr,0); // JME
-                drawPath();
+                drawPath(FillAndStrokeFlag);
             }
 
             if(glyph->data_type == agg::glyph_data_gray8)
@@ -1492,62 +1606,192 @@ void Agg2D::transformImagePath(const Image& img, const double* parallelogram)
 }
 
 
-
 //------------------------------------------------------------------------
-void Agg2D::drawPath(DrawPathFlag flag)
+void Agg2D::drawPath(int flags)
 {
+    printf("=== drawPath === flags: %i m_hasFill: %i %i\n", flags, m_hasFill,(flags & FillFlag));
     m_rasterizer.reset();
 
-    if (m_fillType == Agg2D::RTImage && (flag == FillOnly || flag == FillAndStroke)) {
+//    if (m_fillType == Agg2D::RTImage && (flag == FillOnly || flag == FillAndStroke)) {
+//        m_rasterizer.add_path(m_pathTransform);
+//        double parl[6];
+//        m_transform.store_to(parl);  // Screen transform for image coords
+//        //printf("p: %f %f %f %f %f %f\n", parl[0], parl[1], parl[2], parl[3], parl[4], parl[5]);
+//        //transformImagePath(m_img_fill, parl);
+//        transformImagePath(m_img_fill, 0,0,m_img_fill.width(), m_img_fill.height(),0,0,m_img_fill.width(), m_img_fill.height());
+//    }
+
+    if (m_hasFill && FillFlag == (flags & FillFlag)) {
+        printf("m_fillType: %i\n", m_fillType);
         m_rasterizer.add_path(m_pathTransform);
-        double parl[6];
-        m_transform.store_to(parl);  // Screen transform for image coords
-        //printf("p: %f %f %f %f %f %f\n", parl[0], parl[1], parl[2], parl[3], parl[4], parl[5]);
-        //transformImagePath(m_img_fill, parl);
-        transformImagePath(m_img_fill, 0,0,m_img_fill.width(), m_img_fill.height(),0,0,m_img_fill.width(), m_img_fill.height());
+        if (m_fillType == Agg2D::RTImage)
+        {
+            double parl[6];
+            m_transform.store_to(parl);  // Screen transform for image coords
+            //printf("p: %f %f %f %f %f %f\n", parl[0], parl[1], parl[2], parl[3], parl[4], parl[5]);
+            //transformImagePath(m_img_fill, parl);
+            transformImagePath(m_img_fill, 0,0,m_img_fill.width(), m_img_fill.height(),0,0,m_img_fill.width(), m_img_fill.height());
+        }
+        else if (m_fillType == Agg2D::RTGradientLinear) {
+            agg::gradient_x gradientFunction;
+            switch(m_fillGradientAdaptor) {
+                case Agg2D::AdaptorPad:
+                    drawGradient(gradientFunction);
+                    break;
+                case Agg2D::AdaptorRepeat:
+                {
+                    agg::gradient_repeat_adaptor<agg::gradient_x> gfrepeat(gradientFunction);
+                    drawGradient(gfrepeat);
+                    break;
+                }
+                case Agg2D::AdaptorReflect:
+                {
+                    agg::gradient_reflect_adaptor<agg::gradient_x> gfreflect(gradientFunction);
+                    drawGradient(gfreflect);
+                    break;
+                }
+            }
+        }
+        else if (m_fillType == Agg2D::RTGradientRadial) {
+            agg::gradient_radial gradientFunction;
+            switch(m_fillGradientAdaptor) {
+                case Agg2D::AdaptorPad:
+                    drawGradient(gradientFunction);
+                    break;
+                case Agg2D::AdaptorRepeat:
+                {
+                    agg::gradient_repeat_adaptor<agg::gradient_radial> gfrepeat(gradientFunction);
+                    drawGradient(gfrepeat);
+                    break;
+                }
+                case Agg2D::AdaptorReflect:
+                {
+                    agg::gradient_reflect_adaptor<agg::gradient_radial> gfreflect(gradientFunction);
+                    drawGradient(gfreflect);
+                    break;
+                }
+            }
+        }
+        else if (m_fillType == Agg2D::RTGradientConic) {
+            agg::gradient_conic gradientFunction;
+            switch(m_fillGradientAdaptor) {
+                case Agg2D::AdaptorPad:
+                    drawGradient(gradientFunction);
+                    break;
+                case Agg2D::AdaptorRepeat:
+                {
+                    agg::gradient_repeat_adaptor<agg::gradient_conic> gfrepeat(gradientFunction);
+                    drawGradient(gfrepeat);
+                    break;
+                }
+                case Agg2D::AdaptorReflect:
+                {
+                    agg::gradient_reflect_adaptor<agg::gradient_conic> gfreflect(gradientFunction);
+                    drawGradient(gfreflect);
+                    break;
+                }
+            }
+        }
+        else
+        {
+            render(true);
+        }
     }
-
-    switch(flag)
-    {
-    case FillOnly:
-        if (m_hasFill && m_fillType == Agg2D::RTColor)
-        {
-            m_rasterizer.add_path(m_pathTransform);
-            render(true);
-        }
-        break;
-
-    case StrokeOnly:
-        if (m_hasStroke && m_lineWidth > 0.0)
-        {
-            m_rasterizer.add_path(m_strokeTransform);
+    if (m_hasStroke && StrokeFlag == (flags & StrokeFlag) && m_lineWidth > 0.0) {
+        m_rasterizer.add_path(m_strokeTransform);
+        
+        if (m_strokeType == Agg2D::RTColor) {
             render(false);
         }
-        break;
-
-    case FillAndStroke:
-        if (m_hasFill && m_fillType == Agg2D::RTColor)
-        {
-            m_rasterizer.add_path(m_pathTransform);
-            render(true);
+        else if (m_strokeType == Agg2D::RTGradientLinear) {
+            agg::gradient_x gradientFunction;
+            switch(m_lineGradientAdaptor) {
+                case Agg2D::AdaptorPad:
+                    drawGradient(gradientFunction, false);
+                    break;
+                case Agg2D::AdaptorRepeat:
+                {
+                    agg::gradient_repeat_adaptor<agg::gradient_x> gfrepeat(gradientFunction);
+                    drawGradient(gfrepeat, false);
+                    break;
+                }
+                case Agg2D::AdaptorReflect:
+                {
+                    agg::gradient_reflect_adaptor<agg::gradient_x> gfreflect(gradientFunction);
+                    drawGradient(gfreflect, false);
+                    break;
+                }
+            }
         }
-
-        if (m_hasStroke && m_lineWidth > 0.0)
-        {
-            m_rasterizer.add_path(m_strokeTransform);
-            render(false);
+        else if (m_strokeType == Agg2D::RTGradientRadial) {
+            agg::gradient_radial gradientFunction;
+            switch(m_lineGradientAdaptor) {
+                case Agg2D::AdaptorPad:
+                    drawGradient(gradientFunction, false);
+                    break;
+                case Agg2D::AdaptorRepeat:
+                {
+                    agg::gradient_repeat_adaptor<agg::gradient_radial> gfrepeat(gradientFunction);
+                    drawGradient(gfrepeat, false);
+                    break;
+                }
+                case Agg2D::AdaptorReflect:
+                {
+                    agg::gradient_reflect_adaptor<agg::gradient_radial> gfreflect(gradientFunction);
+                    drawGradient(gfreflect, false);
+                    break;
+                }
+            }
         }
-        break;
-
-    case FillWithLineColor:
-        if (m_hasStroke)
-        {
-            m_rasterizer.add_path(m_pathTransform);
-            render(false);
+        else if (m_strokeType == Agg2D::RTGradientConic) {
+            agg::gradient_conic gradientFunction;
+            switch(m_lineGradientAdaptor) {
+                case Agg2D::AdaptorPad:
+                    drawGradient(gradientFunction, false);
+                    break;
+                case Agg2D::AdaptorRepeat:
+                {
+                    agg::gradient_repeat_adaptor<agg::gradient_conic> gfrepeat(gradientFunction);
+                    drawGradient(gfrepeat, false);
+                    break;
+                }
+                case Agg2D::AdaptorReflect:
+                {
+                    agg::gradient_reflect_adaptor<agg::gradient_conic> gfreflect(gradientFunction);
+                    drawGradient(gfreflect, false);
+                    break;
+                }
+            }
         }
-        break;
     }
 }
+
+
+template<class GradientFunctionType>
+void Agg2D::drawGradient(GradientFunctionType& gradientFunction, bool asFill)
+{
+    typedef agg::span_interpolator_linear<agg::trans_affine> InterpolatorType;
+    typedef agg::span_allocator<Agg2D::ColorType> SpanAllocatorType;
+    typedef agg::span_gradient<Agg2D::ColorType, InterpolatorType, GradientFunctionType, GradientArray> GradientSpan;
+//    agg::trans_affine matrix;
+//    matrix.translate(200,200);
+//    
+//    agg::trans_affine invertMatrix(m_fillGradientMatrix);
+//    m_fillGradientMatrix *= agg::trans_affine_translation(200, 200);
+//    invertMatrix.invert();
+//    InterpolatorType interpolator(m_fillGradientMatrix);
+    
+    SpanAllocatorType sa;
+    if (asFill) {
+        GradientSpan sg(m_fillGradientInterpolator, gradientFunction, m_fillGradient, m_fillGradientD1, m_fillGradientD2);
+        agg::render_scanlines_aa(m_rasterizer, m_scanline, m_renBase, sa, sg);
+    } else {
+        GradientSpan sg(m_lineGradientInterpolator, gradientFunction, m_lineGradient, m_lineGradientD1, m_lineGradientD2);
+        agg::render_scanlines_aa(m_rasterizer, m_scanline, m_renBase, sa, sg);
+    }
+    //agg::render_scanlines_aa(m_rasterizer, m_scanline, m_renBase, sa, sg);
+}
+
 
 //------------------------------------------------------------------------
 void Agg2D::pushState() {
@@ -1564,8 +1808,6 @@ void Agg2D::pushState() {
     s.lineGradient = m_lineGradient;
     s.lineCap = m_lineCap;
     s.lineJoin = m_lineJoin;
-    s.fillGradientFlag = m_fillGradientFlag;
-    s.lineGradientFlag = m_lineGradientFlag;
     s.fillGradientMatrix = m_fillGradientMatrix;
     s.lineGradientMatrix = m_lineGradientMatrix;
     s.fillGradientD1 = m_fillGradientD1;
@@ -1607,8 +1849,6 @@ void Agg2D::popState() {
         m_lineGradient = s.lineGradient;
         m_lineCap = s.lineCap;
         m_lineJoin = s.lineJoin;
-        m_fillGradientFlag = s.fillGradientFlag;
-        m_lineGradientFlag = s.lineGradientFlag;
         m_fillGradientMatrix = s.fillGradientMatrix;
         m_lineGradientMatrix = s.lineGradientMatrix;
         m_fillGradientD1 = s.fillGradientD1;
@@ -1646,96 +1886,30 @@ class Agg2DRenderer
 public:
     //--------------------------------------------------------------------
     template<class BaseRenderer, class SolidRenderer>
-    void static render(Agg2D& gr, BaseRenderer& renBase, SolidRenderer& renSolid, bool fillColor)
+    void static render(Agg2D& gr, BaseRenderer& renBase, SolidRenderer& renSolid, bool doFill)
     {
 		// JME
 		typedef agg::span_allocator<Agg2D::ColorType> span_allocator_type;
-        //- typedef agg::renderer_scanline_aa<BaseRenderer, Agg2D::LinearGradientSpan> RendererLinearGradient;
-        typedef agg::renderer_scanline_aa<BaseRenderer,
-										span_allocator_type,
-										Agg2D::LinearGradientSpan> RendererLinearGradient;
-        //- typedef agg::renderer_scanline_aa<BaseRenderer, Agg2D::RadialGradientSpan> RendererRadialGradient;
-		typedef agg::renderer_scanline_aa<BaseRenderer,
-										span_allocator_type,
-										Agg2D::RadialGradientSpan> RendererRadialGradient;
 
-if(fillColor && gr.m_fillType == Agg2D::RTImage) {
-    gr.m_rasterizer.add_path(gr.m_pathTransform);  // Add path outline to rasterizer FIRST
-    
-    double parl[6];
-    gr.m_transform.store_to(parl);  // Screen transform for image coords
-    
-    gr.renderImage(gr.m_img_fill, 0, 0, gr.m_img_fill.width(), gr.m_img_fill.height(), parl);
-    return;
-}
-
-
-
-
-        if ((fillColor && gr.m_fillGradientFlag == Agg2D::Linear) ||
-           (!fillColor && gr.m_lineGradientFlag == Agg2D::Linear))
-        {
-            if (fillColor)
-            {
-                Agg2D::LinearGradientSpan span(/*gr.m_allocator, */
-                                               gr.m_fillGradientInterpolator,
-                                               gr.m_linearGradientFunction,
-                                               gr.m_fillGradient,
-                                               gr.m_fillGradientD1,
-                                               gr.m_fillGradientD2);
-				//-RendererLinearGradient ren(renBase,span);
-                RendererLinearGradient ren(renBase,gr.m_allocator,span);
-                agg::render_scanlines(gr.m_rasterizer, gr.m_scanline, ren);
-            }
-            else
-            {
-                Agg2D::LinearGradientSpan span(/*gr.m_allocator,*/
-                                               gr.m_lineGradientInterpolator,
-                                               gr.m_linearGradientFunction,
-                                               gr.m_lineGradient,
-                                               gr.m_lineGradientD1,
-                                               gr.m_lineGradientD2);
-                //- RendererLinearGradient ren(renBase, span);
-                RendererLinearGradient ren(renBase,gr.m_allocator,span);
-                agg::render_scanlines(gr.m_rasterizer, gr.m_scanline, ren);
-            }
+        puts("====== render ======");
+        if (doFill) {
+            renSolid.color(gr.m_fillColor);
+            agg::render_scanlines(gr.m_rasterizer, gr.m_scanline, renSolid);
         }
-        else
-        {
-            if ((fillColor && gr.m_fillGradientFlag == Agg2D::Radial) ||
-               (!fillColor && gr.m_lineGradientFlag == Agg2D::Radial))
-            {
-                if (fillColor)
-                {
-                    Agg2D::RadialGradientSpan span(/*gr.m_allocator, */
-                                                   gr.m_fillGradientInterpolator,
-                                                   gr.m_radialGradientFunction,
-                                                   gr.m_fillGradient,
-                                                   gr.m_fillGradientD1,
-                                                   gr.m_fillGradientD2);
-                    //-RendererRadialGradient ren(renBase, span);
-                    RendererRadialGradient ren(renBase,gr.m_allocator,span);
-                    agg::render_scanlines(gr.m_rasterizer, gr.m_scanline, ren);
-                }
-                else
-                {
-                    Agg2D::RadialGradientSpan span(/*gr.m_allocator,*/
-                                                   gr.m_lineGradientInterpolator,
-                                                   gr.m_radialGradientFunction,
-                                                   gr.m_lineGradient,
-                                                   gr.m_lineGradientD1,
-                                                   gr.m_lineGradientD2);
-                    //-RendererRadialGradient ren(renBase, span);
-                    RendererRadialGradient ren(renBase,gr.m_allocator,span);
-                    agg::render_scanlines(gr.m_rasterizer, gr.m_scanline, ren);
-                }
-            }
-            else
-            {
-                renSolid.color(fillColor ? gr.m_fillColor : gr.m_lineColor);
-                agg::render_scanlines(gr.m_rasterizer, gr.m_scanline, renSolid);
-            }
+        else {
+            renSolid.color(gr.m_lineColor);
+            agg::render_scanlines(gr.m_rasterizer, gr.m_scanline, renSolid); 
         }
+
+//if(doFill && gr.m_fillType == Agg2D::RTImage) {
+//    gr.m_rasterizer.add_path(gr.m_pathTransform);  // Add path outline to rasterizer FIRST
+//    
+//    double parl[6];
+//    gr.m_transform.store_to(parl);  // Screen transform for image coords
+//    
+//    gr.renderImage(gr.m_img_fill, 0, 0, gr.m_img_fill.width(), gr.m_img_fill.height(), parl);
+//    return;
+//}
     }
 
 
@@ -1792,48 +1966,13 @@ if(fillColor && gr.m_fillType == Agg2D::RTImage) {
 
 
 
-
     //--------------------------------------------------------------------
     template<class BaseRenderer, class SolidRenderer, class Rasterizer, class Scanline>
     void static render(Agg2D& gr, BaseRenderer& renBase, SolidRenderer& renSolid, Rasterizer& ras, Scanline& sl)
     {
-		// JME
-		typedef agg::span_allocator<Agg2D::ColorType> span_allocator_type;
-        typedef agg::renderer_scanline_aa<BaseRenderer,span_allocator_type,Agg2D::LinearGradientSpan> RendererLinearGradient;
-        typedef agg::renderer_scanline_aa<BaseRenderer,span_allocator_type,Agg2D::RadialGradientSpan> RendererRadialGradient;
-
-        if(gr.m_fillGradientFlag == Agg2D::Linear)
-        {
-            Agg2D::LinearGradientSpan span(
-                                           gr.m_fillGradientInterpolator,
-                                           gr.m_linearGradientFunction,
-                                           gr.m_fillGradient,
-                                           gr.m_fillGradientD1,
-                                           gr.m_fillGradientD2);
-            RendererLinearGradient ren(renBase,gr.m_allocator,span);
-            agg::render_scanlines(ras, sl, ren);
-        }
-        else
-        {
-            if(gr.m_fillGradientFlag == Agg2D::Radial)
-            {
-                Agg2D::RadialGradientSpan span(
-                                               gr.m_fillGradientInterpolator,
-                                               gr.m_radialGradientFunction,
-                                               gr.m_fillGradient,
-                                               gr.m_fillGradientD1,
-                                               gr.m_fillGradientD2);
-                RendererRadialGradient ren(renBase,gr.m_allocator,span);
-                agg::render_scanlines(ras, sl, ren);
-            }
-            else
-            {
-                renSolid.color(gr.m_fillColor);
-                agg::render_scanlines(ras, sl, renSolid);
-            }
-        }
+        renSolid.color(gr.m_fillColor);
+        agg::render_scanlines(ras, sl, renSolid);
     }
-
 
 
     //--------------------------------------------------------------------
@@ -1933,6 +2072,7 @@ if(fillColor && gr.m_fillType == Agg2D::RTImage) {
 //------------------------------------------------------------------------
 void Agg2D::render(bool fillColor)
 {
+    printf("m_blendMode: %i fill: %i\n", m_blendMode, fillColor);
     if(m_blendMode == BlendAlpha)
     {
         Agg2DRenderer::render(*this, m_renBase, m_renSolid, fillColor);
@@ -1944,6 +2084,7 @@ void Agg2D::render(bool fillColor)
 }
 
 //------------------------------------------------------------------------
+// Used for glyph_data_gray8 type of font rendering.
 void Agg2D::render(FontRasterizer& ras, FontScanline& sl)
 {
     if(m_blendMode == BlendAlpha)

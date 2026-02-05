@@ -37,7 +37,12 @@ typedef struct ctx_agg_t {
 	RXICBI    callback;
 } ctx_agg_t;
 
+typedef struct AggGradient_t {
+	void* fillArray;
+} AggGradient_t;
+
 extern REBCNT Handle_AGG;
+extern REBCNT Handle_AggGradient;
 extern u32* agg_cmd_words;
 extern u32* agg_arg_words;
 extern REBDEC doubles[DOUBLE_BUFFER_SIZE];

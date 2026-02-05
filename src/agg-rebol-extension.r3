@@ -18,6 +18,13 @@ commands: [
 		image [image! pair!]
 		commands [block!]
 	]
+
+;	gradient: [
+;		{Create a gradient handle to be used with draw commands}
+;		colors [block!] "Gradient colors (optionally with color offsets)"
+;		/size           "Specify number of total colors to be generated from the colors block."
+;		 array-size     "Size of the internal gradient color array. Default is 256."
+;	]
 ]
 
 ext-values: {}
@@ -118,7 +125,10 @@ arg-words: [
 	;- gradient types:
 	linear
 	radial
-	conical
+	conic
+
+	repeat
+	reflect
 	;- blend modes:
 	source-over      ; BL_COMP_OP_SRC_OVER = 0,
  	source-copy      ; BL_COMP_OP_SRC_COPY = 1,

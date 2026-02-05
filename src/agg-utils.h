@@ -28,10 +28,13 @@ REBOOL fetch_color(REBSER *cmds, REBCNT index, REBCNT *cmd);
 #define AS_RADIANS(value) (value * PI / 180.0)
 
 #define AS_RGBA(t) agg::rgba8(t.bytes[1], t.bytes[2], t.bytes[3], t.bytes[0]==3?255:t.bytes[4])
+#define ARG_SERIES(n) (REBSER*)arg[n].series
+#define ARG_INDEX(n)           arg[n].index
 #define ARG_BOOL(n)  (bool)arg[n].int32a
 #define ARG_PAIR_X(n) (double)arg[n].pair.x
 #define ARG_PAIR_Y(n) (double)arg[n].pair.y
 #define ARG_PAIR(n)  ARG_PAIR_X(n), ARG_PAIR_Y(n)
+#define ARG_COLOR(n) AS_RGBA(arg[n])
 #define ARG_DOUBLE(n)(double)arg[n].dec64
 #define ARG_INT64(n) (double)arg[n].int64
 #define ARG_WORD(n) RL_FIND_WORD(agg_arg_words, arg[n].int32a);

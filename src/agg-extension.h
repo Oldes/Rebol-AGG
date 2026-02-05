@@ -102,7 +102,9 @@ enum agg_arg_words_enum {W_ARG_0,
 	W_ARG_FLIP_X_TILE_Y,
 	W_ARG_LINEAR,
 	W_ARG_RADIAL,
-	W_ARG_CONICAL,
+	W_ARG_CONIC,
+	W_ARG_REPEAT,
+	W_ARG_REFLECT,
 	W_ARG_SOURCE_OVER,
 	W_ARG_SOURCE_COPY,
 	W_ARG_SOURCE_IN,
@@ -153,11 +155,11 @@ enum agg_arg_words_enum {W_ARG_0,
 };
 
 #define AGG_EXT_INIT_CODE \
-	"REBOL [Title: \"Rebol AGG Extension\" Name: AGG Type: module Version: 0.1.0 Needs: 3.14.1 Author: Oldes Date: 1-Feb-2026/19:59:09 License: MIT Url: https://github.com/Oldes/Rebol-AGG]\n"\
+	"REBOL [Title: \"Rebol AGG Extension\" Name: AGG Type: module Version: 0.1.0 Needs: 3.14.1 Author: Oldes Date: 5-Feb-2026/10:11:11 License: MIT Url: https://github.com/Oldes/Rebol-AGG]\n"\
 	"init-words: command [cmd-words [block!] arg-words [block!]]\n"\
 	"test: command [\"Just an example\" img [pair! image!]]\n"\
 	"draw: command [\"Draws scalable vector graphics to an image\" image [image! pair!] commands [block!]]\n"\
-	"init-words words: [move line curve curv cubic quad hline vline qcurve qcurv arc move-by line-by curve-by curv-by cubic-by quad-by hline-by vline-by qcurve-by qcurv-by arc-by polygon shape box rect rectangle circle ellipse image text fill-all clear clear-all clear-clip point point-size triangle pen fill line-width line-color line-cap line-join alpha blend composite anti-alias arrow matrix reset-matrix invert-matrix rotate scale skew translate transform close clip font push fill-pen] [pad tile flip tile-y flip-y tile-x tile-x-flip-y flip-x flip-x-tile-y linear radial conical source-over source-copy source-in source-out source-atop destination-over destination-copy destination-in destination-out destination-atop xor clear plus minus modulate multiply screen overlay darken lighten color-dodge color-burn linear-burn linear-light pin-light hard-light soft-light difference exclusion add miter bevel round miter-round miter-revert open pie closed chord sweep large butt square round-in triangle triangle-in resources]\n"\
+	"init-words words: [move line curve curv cubic quad hline vline qcurve qcurv arc move-by line-by curve-by curv-by cubic-by quad-by hline-by vline-by qcurve-by qcurv-by arc-by polygon shape box rect rectangle circle ellipse image text fill-all clear clear-all clear-clip point point-size triangle pen fill line-width line-color line-cap line-join alpha blend composite anti-alias arrow matrix reset-matrix invert-matrix rotate scale skew translate transform close clip font push fill-pen] [pad tile flip tile-y flip-y tile-x tile-x-flip-y flip-x flip-x-tile-y linear radial conic repeat reflect source-over source-copy source-in source-out source-atop destination-over destination-copy destination-in destination-out destination-atop xor clear plus minus modulate multiply screen overlay darken lighten color-dodge color-burn linear-burn linear-light pin-light hard-light soft-light difference exclusion add miter bevel round miter-round miter-revert open pie closed chord sweep large butt square round-in triangle triangle-in resources]\n"\
 	"protect/hide 'init-words\n"
 
 #endif //AGG_EXTENSION_H

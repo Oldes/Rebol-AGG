@@ -9,6 +9,10 @@
 // Rebol/AGG extension commands
 // =============================================================================
 
+#ifndef NOMINMAX
+#define NOMINMAX  // Disables min/max macros
+#endif
+
 #include <cstdint>
 extern "C" {
 #include <stdio.h>

@@ -90,10 +90,11 @@ class Agg2D
     typedef agg::renderer_scanline_aa_solid<RendererBaseComp> RendererSolidComp;
 
     typedef agg::span_allocator<ColorType> SpanAllocator;
-    typedef agg::pod_auto_array<ColorType, 256> GradientArray;
+    typedef agg::pod_array<ColorType> GradientArray;
 
     typedef agg::span_gradient<ColorType, agg::span_interpolator_linear<>, agg::gradient_x,      GradientArray> LinearGradientSpan;
     typedef agg::span_gradient<ColorType, agg::span_interpolator_linear<>, agg::gradient_circle, GradientArray> RadialGradientSpan;
+    typedef agg::span_gradient<ColorType, agg::span_interpolator_linear<>, agg::gradient_conic,  GradientArray> ConicGradientSpan;
 
 #ifdef AGG2D_USE_FREETYPE
     typedef agg::font_engine_freetype_int32       FontEngine;
@@ -108,13 +109,6 @@ class Agg2D
     typedef agg::conv_stroke<ConvCurve>           ConvStroke;
     typedef agg::conv_transform<ConvCurve>        PathTransform;
     typedef agg::conv_transform<ConvStroke>       StrokeTransform;
-
-    enum Gradient
-    {
-        Solid,
-        Linear,
-        Radial
-    };
 
 public:
     friend class Agg2DRenderer;
@@ -171,6 +165,13 @@ public:
         FillWithLineColor
     };
 
+    enum DrawFlags
+    {
+        FillFlag = 1,
+        StrokeFlag = 2,
+        FillAndStrokeFlag = 3
+    };
+
     enum ViewportOption
     {
         Anisotropic,
@@ -189,8 +190,17 @@ public:
     {
         RTNone,
         RTColor,
-        RTGradient,
-        RTImage
+        RTImage,
+        RTGradientLinear,
+        RTGradientRadial,
+        RTGradientConic
+    };
+
+    enum AdaptorType
+    {
+        AdaptorPad,
+        AdaptorRepeat,
+        AdaptorReflect
     };
 
     struct Transformations
@@ -215,6 +225,16 @@ public:
         void premultiply();
         void demultiply();
     };
+
+    struct GradientLookup {
+        GradientArray& colors;
+        GradientLookup(GradientArray& c) : colors(c) {}
+        ColorType operator[](unsigned v) const {
+            return colors[v];
+        }
+        unsigned size() { return colors.size(); }
+    };
+
 
     enum ImageFilter
     {
@@ -287,7 +307,6 @@ public:
         GradientArray fillGradient, lineGradient;
         LineCap lineCap;
         LineJoin lineJoin;
-        Gradient fillGradientFlag, lineGradientFlag;
         agg::trans_affine fillGradientMatrix, lineGradientMatrix;
         double fillGradientD1, fillGradientD2, lineGradientD1, lineGradientD2;
         double textAngle, fontHeight;
@@ -301,6 +320,7 @@ public:
         agg::point_d pointRadius;
         bool hasFill, hasStroke;
         RenderType strokeType, fillType;
+        AdaptorType fillGradientAdaptor, lineGradientAdaptor;
     };
 
 
@@ -363,17 +383,31 @@ public:
     Color fillColor() const;
     Color lineColor() const;
 
+    void fillGradient(agg::pod_array<Agg2D::Color> ga);
+    void lineGradient(agg::pod_array<Agg2D::Color> ga);
+
+    void fillGradientAdaptor(AdaptorType type);
+    void lineGradientAdaptor(AdaptorType type);
+
+    void fillGradient(RenderType type, double x, double y, double a=0, double b=0);
+    void lineGradient(RenderType type, double x, double y, double a=0, double b=0);
+
+    void fillLinearGradient(double x1, double y1, double x2, double y2);
+    void lineLinearGradient(double x1, double y1, double x2, double y2);
+
+
     void fillLinearGradient(double x1, double y1, double x2, double y2, Color c1, Color c2, double profile=1.0);
     void lineLinearGradient(double x1, double y1, double x2, double y2, Color c1, Color c2, double profile=1.0);
 
     void fillRadialGradient(double x, double y, double r, Color c1, Color c2, double profile=1.0);
     void lineRadialGradient(double x, double y, double r, Color c1, Color c2, double profile=1.0);
-
     void fillRadialGradient(double x, double y, double r, Color c1, Color c2, Color c3);
     void lineRadialGradient(double x, double y, double r, Color c1, Color c2, Color c3);
 
     void fillRadialGradient(double x, double y, double r);
     void lineRadialGradient(double x, double y, double r);
+
+    void fillConicGradient(double x, double y);
 
     void fillImage(unsigned char* buf, int width, int height, int stride);
 
@@ -506,7 +540,11 @@ public:
     void closePolygon();
 
     void drawPath(DrawPathFlag flag = FillAndStroke);
+    void drawPath(int flags = FillFlag | StrokeFlag);
     void drawPathNoTransform(DrawPathFlag flag = FillAndStroke);
+
+    template<class GradientFunctionType>
+    void drawGradient(GradientFunctionType& gradientFunction, bool asFill=true);
 
 
     // Image Transformations
@@ -611,8 +649,6 @@ private:
 
     Color                           m_fillColor;
     Color                           m_lineColor;
-    GradientArray                   m_fillGradient;
-    GradientArray                   m_lineGradient;
 
     LineCap                         m_lineCap;
     LineJoin                        m_lineJoin;
@@ -621,8 +657,11 @@ private:
     int                             m_arrow_head;
     int                             m_arrow_tail;
 
-    Gradient                        m_fillGradientFlag;
-    Gradient                        m_lineGradientFlag;
+    // Gradient related...
+    GradientArray                   m_fillGradient;        // 256 colors
+    GradientArray                   m_lineGradient;
+    AdaptorType                     m_fillGradientAdaptor; // pad/repeat/reflect
+    AdaptorType                     m_lineGradientAdaptor;
     agg::trans_affine               m_fillGradientMatrix;
     agg::trans_affine               m_lineGradientMatrix;
     double                          m_fillGradientD1;
@@ -648,6 +687,7 @@ private:
 
     agg::gradient_x                 m_linearGradientFunction;
     agg::gradient_circle            m_radialGradientFunction;
+    agg::gradient_conic             m_conicGradientFunction;
 
     double                          m_lineWidth;
     bool                            m_evenOddFlag;
