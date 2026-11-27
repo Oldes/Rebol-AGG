@@ -609,7 +609,7 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             if (type != RXT_PAIR) goto error;
             rx = ARG_PAIR_X(1) * 0.5;
             ry = ARG_PAIR_Y(1) * 0.5;
-            gc->ellipse(ARG_PAIR_X(0) + rx, ARG_PAIR_X(0) + ry, rx, ry);
+            gc->ellipse(ARG_PAIR_X(0) + rx, ARG_PAIR_Y(0) + ry, rx, ry);
             break;
 
 

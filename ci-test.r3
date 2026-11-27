@@ -257,6 +257,45 @@ group "draw: the target image"
 ]
 
 ;;=============================================================================
+group "draw: geometry"
+;;=============================================================================
+
+;; NOTE: the ellipse's center used to take its y from the corner's x, so the
+;; shape was misplaced whenever the two differed.
+--test-- "ellipse is placed by its top-left corner" [
+	d: draw 16x16 [pen off fill 255.0.0 ellipse 2x8 12x6]
+	all [
+		(px d 8 11) == 255.0.0      ;; center: 2 + 6, 8 + 3
+		(px d 8 5) == 255.255.255   ;; where a center at 2 + 3 would be
+	]
+]
+--test-- "ellipse fits its bounding box" [
+	d: draw 16x16 [pen off fill 255.0.0 ellipse 2x8 12x6]
+	all [
+		(px d 3 11) == 255.0.0       ;; near the left end
+		(px d 12 11) == 255.0.0      ;; near the right end
+		(px d 8 7) == 255.255.255    ;; above the box
+		(px d 8 15) == 255.255.255   ;; below the box
+	]
+]
+--test-- "circle is placed by its center" [
+	d: draw 16x16 [pen off fill 255.0.0 circle 4x11 3]
+	all [(px d 4 11) == 255.0.0  (px d 11 4) == 255.255.255]
+]
+--test-- "circle takes an optional second radius" [
+	d: draw 16x16 [pen off fill 255.0.0 circle 8x8 7 2]
+	all [(px d 2 8) == 255.0.0  (px d 8 3) == 255.255.255]
+]
+--test-- "box takes two corners" [
+	d: draw 16x16 [pen off fill 255.0.0 box 2x8 6x14]
+	all [(px d 4 11) == 255.0.0  (px d 4 4) == 255.255.255  (px d 10 11) == 255.255.255]
+]
+--test-- "rect takes a corner and a size" [
+	d: draw 16x16 [pen off fill 255.0.0 rect 2x8 4x6]
+	all [(px d 4 11) == 255.0.0  (px d 7 11) == 255.255.255  (px d 4 15) == 255.255.255]
+]
+
+;;=============================================================================
 group "draw: colors"
 ;;=============================================================================
 
@@ -313,8 +352,8 @@ group "draw: fill-all"
 --test-- "fill-all does not stroke" [
 	d: draw 8x8 [pen 0.0.0 line-width 4 fill 255.0.0 fill-all]
 	all [
-		is? (px d 0 0) 255.0.0
-		is? (px d 4 0) 255.0.0
+		(px d 0 0) == 255.0.0
+		(px d 4 0) == 255.0.0
 	]
 ]
 --test-- "a translucent fill-all is the same everywhere" [
