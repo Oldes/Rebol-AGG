@@ -385,6 +385,39 @@ group "draw: colors"
 group "draw: the matrix"
 ;;=============================================================================
 
+;; A pivot is a point in the current coordinates, like everything else.
+;; NOTE: the pivot forms used to be applied after the current matrix - in
+;; screen coordinates - so an earlier translate or scale moved the drawing.
+--test-- "rotate around the origin is rotate without a pivot" [
+	a: draw 16x16 [translate 8x8 rotate 90 pen off fill 255.0.0 box 0x0 4x2]
+	b: draw 16x16 [translate 8x8 rotate 90 0x0 pen off fill 255.0.0 box 0x0 4x2]
+	a == b
+]
+--test-- "rotate around a pivot after a translate" [
+	;; the box 0x0..4x4 turned by 180 degrees around (4, 4) is 4x4..8x8,
+	;; which the translate moves to 8x8..12x12
+	d: draw 16x16 [translate 4x4 rotate 180 4x4 pen off fill 255.0.0 box 0x0 4x4]
+	all [(px d 10 10) == 255.0.0  (px d 6 6) == 255.255.255]
+]
+--test-- "rotate around a pivot after a scale" [
+	;; the box 0x0..2x2 turned by 180 degrees around (2, 2) is 2x2..4x4,
+	;; which the scale makes 4x4..8x8
+	d: draw 16x16 [scale 2 rotate 180 2x2 pen off fill 255.0.0 box 0x0 2x2]
+	all [(px d 6 6) == 255.0.0  (px d 2 2) == 255.255.255  (px d 10 10) == 255.255.255]
+]
+;; NOTE: the translations below have a y part - an x shear and a translation
+;; along x alone commute, so they could not show the difference.
+--test-- "skew around the origin is skew without a pivot" [
+	a: draw 32x16 [translate 8x4 skew 30x0 pen off fill 255.0.0 box 0x0 4x8]
+	b: draw 32x16 [translate 8x4 skew 30x0 0x0 pen off fill 255.0.0 box 0x0 4x8]
+	a == b
+]
+--test-- "skew around a pivot after a translate" [
+	;; (x, y) -> (x + y - 8, y), then moved by 8x4: at the local y = 6 (the
+	;; screen y = 10) the box spans the screen x = 6..10
+	d: draw 32x16 [translate 8x4 skew 45x0 0x8 pen off fill 255.0.0 box 0x0 4x8]
+	all [(px d 7 10) == 255.0.0  (px d 12 10) == 255.255.255]
+]
 ;; NOTE: a single number used to set both angles, and `skew 45` collapsed
 ;; everything onto a line (the matrix [1 1; 1 1] is degenerate). It is the
 ;; x angle only.

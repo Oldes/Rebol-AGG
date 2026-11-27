@@ -784,9 +784,12 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             TO_RADIANS(doubles[1]);
             RESOLVE_ARG_PAIR_DOUBLES_OPTIONAL(1, 2);
             if (type == RXT_PAIR) {
-                gc->translate(-doubles[2], -doubles[3]);  // Move pivot to origin
-                gc->skew(doubles[0], doubles[1]);         // Skew
-                gc->translate(doubles[2], doubles[3]);    // Move back
+                // The pivot is in the current coordinates, so the steps are
+                // PRE-multiplied, in the reverse order of their application:
+                // move the pivot to the origin, skew, move it back.
+                gc->pre_translate(doubles[2], doubles[3]);
+                gc->pre_skew(doubles[0], doubles[1]);
+                gc->pre_translate(-doubles[2], -doubles[3]);
             }
             else {
                 gc->pre_skew(doubles[0], doubles[1]);
@@ -800,12 +803,12 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             TO_RADIANS(doubles[0]);   /// converted to radians
             RESOLVE_ARG_PAIR_DOUBLES_OPTIONAL(1, 1);
             if (RXT_PAIR == type) {
-                // Rotate around pivot point (cx, cy)
-                // AGG: translate to pivot, rotate, translate back
-                //printf("TR: %lf %lf\n", doubles[1], doubles[2]);
-                gc->translate(-doubles[1], -doubles[2]); // Move pivot to origin
-                gc->rotate(doubles[0]);                  // Rotate
-                gc->translate(doubles[1], doubles[2]);   // Move back
+                // The pivot is in the current coordinates, so the steps are
+                // PRE-multiplied, in the reverse order of their application:
+                // move the pivot to the origin, rotate, move it back.
+                gc->pre_translate(doubles[1], doubles[2]);
+                gc->pre_rotate(doubles[0]);
+                gc->pre_translate(-doubles[1], -doubles[2]);
             } else {
                 gc->pre_rotate(doubles[0]);              // Rotate
             }
