@@ -337,6 +337,7 @@ public:
 
     void  clipBox(double x1, double y1, double x2, double y2);
     RectD clipBox() const;
+    void  resetClipBox(); // the whole attached image
 
     void  clearAll(Color c);
     void  clearAll(unsigned r, unsigned g, unsigned b, unsigned a = 255);

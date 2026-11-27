@@ -833,6 +833,39 @@ join-at: func [join] [px draw 16x16 compose [pen 0.0.0 line-width 8 line-join (j
 	a == b
 ]
 ;;=============================================================================
+group "draw: resetting blend and clip"
+;;=============================================================================
+;; Like in the Blend2D extension, `none` (or `off`) puts the default back.
+
+grey: [pen off fill 128.128.128 box 0x0 4x4]
+--test-- "blend none restores source-over" [
+	is? (px draw 4x4 compose [(grey) blend multiply blend none (grey)] 2 2) 128.128.128
+]
+--test-- "blend off restores source-over" [
+	is? (px draw 4x4 compose [(grey) blend multiply blend off (grey)] 2 2) 128.128.128
+]
+--test-- "blend true is not a mode" [
+	;; skipped, so multiply stays
+	is? (px draw 4x4 compose [(grey) blend multiply blend true (grey)] 2 2) 64.64.64
+]
+--test-- "clip limits the drawing" [
+	d: draw 8x8 [clear-all clip 0x0 4x4 pen off fill 255.0.0 fill-all]
+	all [(px d 1 1) == 255.0.0  0 == pa d 6 6]
+]
+--test-- "clip none restores the whole area" [
+	d: draw 8x8 [clear-all clip 0x0 4x4 clip none pen off fill 255.0.0 fill-all]
+	all [255 == pa d 1 1  255 == pa d 7 7]
+]
+--test-- "clip off restores the whole area" [
+	d: draw 8x8 [clear-all clip 0x0 4x4 clip off pen off fill 255.0.0 fill-all]
+	all [255 == pa d 1 1  255 == pa d 7 7]
+]
+--test-- "clip none in a push ends with it" [
+	d: draw 8x8 [clear-all clip 0x0 4x4 push [clip none] pen off fill 255.0.0 fill-all]
+	all [255 == pa d 1 1  0 == pa d 6 6]
+]
+
+;;=============================================================================
 group "draw: vector arguments"
 ;;=============================================================================
 

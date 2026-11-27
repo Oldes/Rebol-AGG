@@ -118,6 +118,7 @@ blend: [
         'soft-light       "Soft light"
         'difference       "Absolute difference"
         'exclusion        "Exclusion blend"
+        none!            "Back to the default 'source-over (so does off)"
     ]
 ]
 
@@ -273,7 +274,10 @@ reset-matrix: [
 ;- Clipping and Clearing -------------------------------------------------------
 clip: [
     "Set rectangular clipping region"
-    top-left     [pair! "Top-left clip corner"]
+    top-left [
+        pair!  "Top-left clip corner"
+        none!  "The whole image again (with off; no bottom-right follows)"
+    ]
     bottom-right [pair! "Bottom-right clip corner"]
 ]
 clear-all: [

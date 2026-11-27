@@ -178,6 +178,11 @@ void Agg2D::attach(Image& img)
 }
 
 //------------------------------------------------------------------------
+void Agg2D::resetClipBox()
+{
+    clipBox(0, 0, m_rbuf.width(), m_rbuf.height());
+}
+
 void Agg2D::clipBox(double x1, double y1, double x2, double y2)
 {
     m_clipBox = RectD(x1, y1, x2, y2);

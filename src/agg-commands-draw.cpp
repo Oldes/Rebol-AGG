@@ -403,8 +403,14 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         case W_AGG_CMD_BLEND:
-            if (!agg_fetch_keyword(cmds, &index, kw_blend, &kw)) goto error;
-            gc->blendMode(static_cast<Agg2D::BlendMode>(kw));
+            if (agg_fetch_keyword(cmds, &index, kw_blend, &kw)) {
+                gc->blendMode(static_cast<Agg2D::BlendMode>(kw));
+                break;
+            }
+            RESOLVE_ARG(0)
+            /// none or off restores the default
+            if (TYPE_IS_LOGIC && !ARG_BOOL(0)) gc->blendMode(Agg2D::BlendSrcOver);
+            else goto error;
             break;
 
         ///////////////////////////////////////////////////////////////////////////
@@ -820,6 +826,13 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         ///////////////////////////////////////////////////////////////////////////
         /// Set rectangular clipping region
         case W_AGG_CMD_CLIP:
+            RESOLVE_ARG(0)
+            /// none or off restores the whole image
+            if (TYPE_IS_LOGIC && !ARG_BOOL(0)) {
+                gc->resetClipBox();
+                break;
+            }
+            index--;
             RESOLVE_ARG_PAIR(0); /// Top-left clip corner
             RESOLVE_ARG_PAIR(1); /// Bottom-right clip corner
             gc->clipBox(ARG_PAIR(0), ARG_PAIR(1));
