@@ -343,6 +343,21 @@ group "draw: geometry"
 	all [(px d 4 11) == 255.0.0  (px d 7 11) == 255.255.255  (px d 4 15) == 255.255.255]
 ]
 
+;; NOTE: the spec used to call a number given to point-size a radius.
+dot: func [size] [draw 16x16 compose [pen off fill 255.0.0 point-size (size) point 8x8]]
+--test-- "point-size is the diameter" [
+	d: dot 8   ;; 4 to 12
+	all [red? px d 5 8  red? px d 10 8  white? px d 2 8  white? px d 13 8]
+]
+--test-- "point-size as a pair is the width and height" [
+	d: dot 8x4 ;; 4 to 12, 6 to 10
+	all [red? px d 5 8  red? px d 8 7  white? px d 8 4  white? px d 8 11]
+]
+--test-- "several points at once" [
+	d: draw 16x16 [pen off fill 255.0.0 point-size 4 point 4x4 12x12]
+	all [red? px d 4 4  red? px d 12 12  white? px d 8 8]
+]
+
 ;;=============================================================================
 group "draw: colors"
 ;;=============================================================================

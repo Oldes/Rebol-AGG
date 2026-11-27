@@ -165,8 +165,8 @@ Size for subsequent point drawing commands.
 
 | Type | Description |
 | :-- | :-- |
-| `number!` | Point radius |
-| `pair!` | Diameter/extent (non-uniform) |
+| `number!` | Diameter |
+| `pair!` | Width/height |
 
 ### `blend`
 

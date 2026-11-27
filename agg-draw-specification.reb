@@ -107,8 +107,8 @@ anti-alias: [
 point-size: [
     "Set point size for subsequent point drawing operations"
     size [
-        number! "Point radius"
-        pair!   "Diameter/extent"
+        number! "Diameter"
+        pair!   "Width/height"
     ]
 ]
 
