@@ -593,7 +593,6 @@ void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b
         }
     case RTGradientRadial:
         {
-            printf("fillRadialGradient %lf %lf radius: %lf\n", x, y, a);
             m_fillGradientD2 = worldToScreen(a);
             worldToScreen(x, y);
             m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
@@ -601,7 +600,6 @@ void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b
         }
     case RTGradientConic:
         {
-            printf("fillConicGradient %lf %lf\n", x, y);
             m_fillGradientD2 = worldToScreen(1000);
             worldToScreen(x, y);
             m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
@@ -611,7 +609,6 @@ void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b
     m_fillGradientMatrix.invert();
     m_fillType = type;
     m_hasFill = true;
-    printf("fillGradient\n");
 }
 
 //------------------------------------------------------------------------
@@ -778,7 +775,6 @@ void Agg2D::lineRadialGradient(double x, double y, double r, Color c1, Color c2,
 //------------------------------------------------------------------------
 void Agg2D::fillRadialGradient(double x, double y, double r)
 {
-    printf("fillRadialGradient %lf %lf %lf\n", x, y, r);
     m_fillGradientD2 = worldToScreen(r);
     worldToScreen(x, y);
     m_fillGradientMatrix.reset();
@@ -1609,7 +1605,6 @@ void Agg2D::transformImagePath(const Image& img, const double* parallelogram)
 //------------------------------------------------------------------------
 void Agg2D::drawPath(int flags)
 {
-    printf("=== drawPath === flags: %i m_hasFill: %i %i\n", flags, m_hasFill,(flags & FillFlag));
     m_rasterizer.reset();
 
 //    if (m_fillType == Agg2D::RTImage && (flag == FillOnly || flag == FillAndStroke)) {
@@ -1622,7 +1617,6 @@ void Agg2D::drawPath(int flags)
 //    }
 
     if (m_hasFill && FillFlag == (flags & FillFlag)) {
-        printf("m_fillType: %i\n", m_fillType);
         m_rasterizer.add_path(m_pathTransform);
         if (m_fillType == Agg2D::RTImage)
         {
@@ -1900,7 +1894,6 @@ public:
 		// JME
 		typedef agg::span_allocator<Agg2D::ColorType> span_allocator_type;
 
-        puts("====== render ======");
         if (doFill) {
             renSolid.color(gr.m_fillColor);
             agg::render_scanlines(gr.m_rasterizer, gr.m_scanline, renSolid);
@@ -2081,7 +2074,6 @@ public:
 //------------------------------------------------------------------------
 void Agg2D::render(bool fillColor)
 {
-    printf("m_blendMode: %i fill: %i\n", m_blendMode, fillColor);
     if(m_blendMode == BlendAlpha)
     {
         Agg2DRenderer::render(*this, m_renBase, m_renSolid, fillColor);

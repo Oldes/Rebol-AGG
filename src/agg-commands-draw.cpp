@@ -35,7 +35,7 @@ static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_ind
     for(idx = index; RXT_TUPLE == RL_GET_VALUE(block, idx, &arg[0]) ;idx++){}
 
     len = idx - index;
-    printf("%u %u num tuples: %u\n", idx, index, len);
+    debug_print("%u %u num tuples: %u\n", idx, index, len);
     
     if (len == 0) return false; // the block must start with tuple!
     if (len > 1) {
@@ -43,7 +43,7 @@ static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_ind
         stops.reserve(len);
         double increment = 1.0 / (double)(len - 1);
         double offset = 0.0;
-        printf("increment: %lf\n", increment);
+        debug_print("increment: %lf\n", increment);
         for(;;){
             type = RL_GET_VALUE(block, index, &arg[0]);
             if (type != RXT_TUPLE) break;
@@ -69,7 +69,7 @@ static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_ind
             }
 
             st.offset = ARG_NUMBER(1);
-            printf("color offs: %lf\n", st.offset);
+            debug_print("color offs: %lf\n", st.offset);
             stops.push_back(st);
             index += 2;
         }
@@ -92,7 +92,7 @@ static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_ind
     stops[0].offset = std::max(0.0, stops[0].offset);
     stops.back().offset = std::min(1.0, stops.back().offset);
 
-    printf("array size:%u\n", array.size());
+    debug_print("array size:%u\n", array.size());
     // Populate array:
     start = static_cast<unsigned>(size * stops[0].offset);
     idx = 0;
@@ -111,7 +111,7 @@ static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_ind
     }
     // Use the last color to fill the rest if needed.
     while(idx < array.size()) array[idx++] = stops.back().color;
-    puts("array done");
+    trace("array done");
     return true;
 }
 
@@ -218,7 +218,6 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 else goto error;
             }
             else goto error;
-            puts("aaa");
             break;
 
         ///////////////////////////////////////////////////////////////////////////
@@ -654,7 +653,6 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         ///////////////////////////////////////////////////////////////////////////
         /// Draw elliptical arc (pie/chord capable)
         case W_AGG_CMD_ARC:
-            puts("arc");
             RESOLVE_ARG(0) /// Center point of the ellipse
             if (type != RXT_PAIR) goto error;
             RESOLVE_ARG(1) /// Elliptical radius
