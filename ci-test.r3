@@ -852,6 +852,29 @@ half: make image! reduce [2x2 255.0.0.128]   ;; straight alpha
 	b: draw 4x4 [image pre 0x0]
 	a == b
 ]
+;; NOTE: an unscaled blit used to be blended twice - once always and once
+;; more in the chosen blend mode - so a translucent image came out too strong.
+--test-- "a translucent image is blended once" [
+	pre: premultiply make image! reduce [4x4 255.0.0.128]
+	d: draw 4x4 [image pre 0x0]
+	near?/within (px d 2 2) 255.127.127 2
+]
+--test-- "alpha applies to a blit once" [
+	d: draw 4x4 [alpha 50% image src 0x0]
+	near?/within (px d 2 2) 127.255.127 2
+]
+--test-- "an unscaled and a scaled blit of the same image agree" [
+	pre: premultiply make image! reduce [4x4 255.0.0.128]
+	a: draw 4x4 [image pre 0x0]
+	b: draw 4x4 [image pre 0x0 4x4]
+	near?/within (px a 2 2) (px b 2 2) 2
+]
+--test-- "a blend mode blends a blit once" [
+	pre: premultiply make image! reduce [4x4 255.0.0.128]
+	a: draw 4x4 [image pre 0x0]
+	b: draw 4x4 [blend 'source-over image pre 0x0]
+	near?/within (px a 2 2) (px b 2 2) 2
+]
 --test-- "an opaque image is blitted as it is" [
 	d: draw 8x8 [image src 2x2]
 	all [(px d 3 3) == 0.255.0  (px d 0 0) == 255.255.255]

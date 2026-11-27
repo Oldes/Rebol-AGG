@@ -1973,7 +1973,8 @@ void Agg2D::blendImage(Image& img, double dstX, double dstY, unsigned alpha)
 {
     worldToScreen(dstX, dstY);
     PixFormat pixF(img.renBuf);
-    m_renBasePre.blend_from(pixF, 0, int(dstX), int(dstY), alpha);
+    // NOTE: blended once - in the plain or in the comp-op renderer. It was
+    // also blended unconditionally before this, so it came out twice.
     if(m_blendMode == BlendAlpha)
     {
         m_renBasePre.blend_from(pixF, 0, int(dstX), int(dstY), alpha);
