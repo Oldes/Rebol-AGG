@@ -179,6 +179,10 @@ near?: func [
 	]
 ]
 
+;; For antialiased edges: which color dominates a pixel.
+red?:   func ["Mostly red?"   c [tuple!]][all [c/1 > 200  c/2 < 60  c/3 < 60]]
+white?: func ["Mostly white?" c [tuple!]][all [c/1 > 200  c/2 > 200  c/3 > 200]]
+
 ;; A 4x4 fully opaque green image, used as a fill pattern.
 ;; NOTE: made by `make image!`, not by `draw`, so that the fixtures do not
 ;; depend on the code under test.
@@ -285,6 +289,49 @@ group "draw: geometry"
 --test-- "circle takes an optional second radius" [
 	d: draw 16x16 [pen off fill 255.0.0 circle 8x8 7 2]
 	all [(px d 2 8) == 255.0.0  (px d 8 3) == 255.255.255]
+]
+;; Arcs: the quarter from 0 to 90 degrees is the lower right one (y grows
+;; downwards). Around the center (8, 8) with radius 7, the pixel (10, 10) is
+;; inside a pie but outside a chord (x + y = 23), (12, 12) is inside both.
+;; Both are near an edge, so only the dominant color is checked.
+--test-- "a filled arc without a type is closed by a chord" [
+	d: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90]
+	all [red? px d 12 12  white? px d 10 10]
+]
+--test-- "arc open" [
+	d: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90 open]
+	all [red? px d 12 12  white? px d 10 10]
+]
+--test-- "arc pie" [
+	d: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90 pie]
+	all [red? px d 12 12  red? px d 10 10]
+]
+--test-- "arc chord" [
+	d: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90 chord]
+	all [red? px d 12 12  white? px d 10 10]
+]
+--test-- "arc closed is the same as pie" [
+	d: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90 closed]
+	all [red? px d 12 12  red? px d 10 10]
+]
+--test-- "the type may be a lit-word" [
+	d: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90 'pie]
+	red? px d 10 10
+]
+;; NOTE: any argument word after an arc used to be taken for its type - and
+;; one which was not a type dropped the arc. `triangle` and `clear` are such
+;; words, being command names as well.
+--test-- "an arc followed by a triangle draws both" [
+	d: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90 triangle 0x0 4x0 0x4]
+	all [red? px d 12 12  red? px d 1 1]
+]
+--test-- "an arc with a type followed by a triangle draws both" [
+	d: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90 pie triangle 0x0 4x0 0x4]
+	all [red? px d 10 10  red? px d 1 1]
+]
+--test-- "an arc at the end of the block" [
+	d: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90]
+	red? px d 12 12
 ]
 --test-- "box takes two corners" [
 	d: draw 16x16 [pen off fill 255.0.0 box 2x8 6x14]

@@ -672,15 +672,16 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             RESOLVE_ARG(3) /// Sweep angle in degrees
             if (!TYPE_IS_NUMBER) goto error;
             arc_type = Agg2D::ArcOpen; /// Open arc (no fill closure)
-            if (agg_fetch_word(cmds, index, Agg_arg_words, &cmd)) {
-                if (cmd == W_AGG_ARG_PIE) {
-                    arc_type = Agg2D::ArcPie;   /// Pie slice (radial lines to center)
+            // The optional type. Only a word which IS one is consumed - any
+            // other word belongs to what follows (`triangle` and `clear` are
+            // argument words and command names at the same time).
+            if (agg_fetch_word(cmds, index, Agg_arg_words, &word)) {
+                switch (word) {
+                case W_AGG_ARG_PIE:
+                case W_AGG_ARG_CLOSED: arc_type = Agg2D::ArcPie;   index++; break; /// Pie slice (radial lines to center)
+                case W_AGG_ARG_CHORD:  arc_type = Agg2D::ArcChord; index++; break; /// Chord (connects arc ends)
+                case W_AGG_ARG_OPEN:                               index++; break;
                 }
-                else if (cmd == W_AGG_ARG_CHORD) {
-                    arc_type = Agg2D::ArcChord; /// Chord (connects arc ends)
-                }
-                else if (cmd != W_AGG_ARG_OPEN) goto error;
-                index++;
             }
             gc->arc(ARG_PAIR(0), ARG_PAIR(1), AS_RADIANS(ARG_NUMBER(2)), AS_RADIANS(ARG_NUMBER(3)), arc_type);
             break;     
