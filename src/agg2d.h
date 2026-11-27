@@ -595,6 +595,8 @@ public:
 
 private:
     void render(bool fillColor);
+    void gradientSetup(RenderType type, double x, double y, double a, double b,
+                       agg::trans_affine& mtx, double& d1, double& d2) const;
     void render(FontRasterizer& ras, FontScanline& sl);
 
     void addLine(double x1, double y1, double x2, double y2);

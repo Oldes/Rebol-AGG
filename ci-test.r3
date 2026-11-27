@@ -334,6 +334,81 @@ group "draw: colors"
 ]
 
 ;;=============================================================================
+group "draw: gradients and the matrix"
+;;=============================================================================
+
+;; A gradient is defined in the same coordinates as the shape it fills, so it
+;; must be transformed together with it. The checks compare two points which
+;; are at the same distance from the gradient's center (or at the same angle)
+;; in those coordinates - they must get the same color.
+;; NOTE: radial and conic gradients used to take only the translation from
+;; the matrix (and a radius scaled by the average), so a non-uniform scale
+;; left a screen-space circle under the ellipse, and a rotation did not turn
+;; the conic gradient's start.
+--test-- "a linear gradient is translated with the shape" [
+	d: draw 16x16 [translate 8x0 pen off fill 'linear [255.0.0 0.0.255] 0x0 8x0 box 0x0 8x16]
+	l: px d 9 8
+	r: px d 14 8
+	any [all [l/1 > l/3  r/3 > r/1]  reform ["left" mold l "right" mold r]]
+]
+--test-- "a linear gradient is rotated with the shape" [
+	;; rotated by 90 degrees, the gradient runs from the top to the bottom
+	d: draw 16x16 [
+		translate 8x8 rotate 90
+		pen off fill 'linear [255.0.0 0.0.255] -8x0 8x0 box -8x-8 8x8
+	]
+	t: px d 8 1
+	b: px d 8 14
+	any [
+		all [t/1 > t/3  b/3 > b/1  (px d 2 4) == (px d 13 4)]
+		reform ["top" mold t "bottom" mold b]
+	]
+]
+--test-- "a radial gradient is translated with the shape" [
+	d: draw 16x16 [translate 4x4 pen off fill 'radial [255.0.0 0.0.255] 4x4 4 box -4x-4 12x12]
+	c: px d 8 8
+	e: px d 15 15
+	any [all [c/1 > c/3  e/3 > e/1]  reform ["center" mold c "corner" mold e]]
+]
+--test-- "a radial gradient is scaled with the shape" [
+	d: draw 32x32 [scale 2 pen off fill 'radial [0.0.0 255.255.255] 8x8 8 box 0x0 16x16]
+	;; 8 screen pixels from the center at (16, 16) is half the radius
+	near?/within (px d 24 16) 128.128.128 16
+]
+;; NOTE: the half pixel translation puts the center onto the center of the
+;; pixel (16, 8), where `px` samples - so the two pixels compared are exactly
+;; half the radius away, one along each axis.
+--test-- "a radial gradient follows a non-uniform scale" [
+	;; the circle becomes an ellipse 16 wide and 8 high
+	d: draw 32x16 [
+		translate 0.5x0.5 scale 2x1
+		pen off fill 'radial [0.0.0 255.255.255] 8x8 8 box 0x0 16x16
+	]
+	near?/within (px d 24 8) (px d 16 12) 6
+]
+--test-- "a radial pen gradient follows a non-uniform scale" [
+	d: draw 32x16 [
+		translate 0.5x0.5 scale 2x1
+		fill off pen 'radial [0.0.0 255.255.255] 8x8 8
+		line-width 16 line 0x8 16x8   ;; covers the whole image
+	]
+	near?/within (px d 24 8) (px d 16 12) 6
+]
+--test-- "a conic gradient is rotated with the shape" [
+	;; rotated by 90 degrees, the start (the red) points down, not right
+	d: draw 16x16 [
+		translate 8x8 rotate 90
+		pen off fill 'conic [255.0.0 0.0.255] 0x0 box -8x-8 8x8
+	]
+	down:  px d 8 14
+	right: px d 14 8
+	any [
+		all [down/1 > down/3  down/1 > (right/1 + 60)]
+		reform ["down" mold down "right" mold right]
+	]
+]
+
+;;=============================================================================
 group "draw: fill-all"
 ;;=============================================================================
 

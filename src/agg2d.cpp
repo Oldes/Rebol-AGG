@@ -583,36 +583,59 @@ void Agg2D::lineGradientAdaptor(AdaptorType type)
 }
 
 //------------------------------------------------------------------------
-void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b)
+// Builds the matrix which maps device coordinates into the gradient's own
+// space, and the range of distances in that space which the color ramp
+// covers. The gradient is given in the same coordinates as the shapes, so it
+// goes through the current transformation exactly like they do.
+void Agg2D::gradientSetup(RenderType type, double x, double y, double a, double b,
+                          agg::trans_affine& mtx, double& d1, double& d2) const
 {
-    m_fillGradientMatrix.reset();
-    m_fillGradientD1 = 0;
+    mtx.reset();
+    d1 = 0;
     switch (type) {
     case RTGradientLinear:
         {
+            // The x axis of the gradient space runs from (x, y) to (a, b).
             double angle = atan2(b-y, a-x);
-            m_fillGradientMatrix *= agg::trans_affine_rotation(angle);
-            m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
-            m_fillGradientMatrix *= m_transform;
-            m_fillGradientD2 = sqrt((a-x) * (a-x) + (b-y) * (b-y));
+            mtx *= agg::trans_affine_rotation(angle);
+            mtx *= agg::trans_affine_translation(x, y);
+            mtx *= m_transform;
+            d2 = sqrt((a-x) * (a-x) + (b-y) * (b-y));
             break;
         }
     case RTGradientRadial:
         {
-            m_fillGradientD2 = worldToScreen(a);
-            worldToScreen(x, y);
-            m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
+            // Centered at (x, y), radius `a`. The space is scaled by the
+            // matrix's average scale, so that a radius given in small units
+            // under a big scale keeps the device resolution (the distances
+            // are measured in 1/16 units of this space).
+            double k = m_transform.scale();
+            if (k < agg::affine_epsilon) k = 1.0;
+            mtx *= agg::trans_affine_scaling(1.0 / k);
+            mtx *= agg::trans_affine_translation(x, y);
+            mtx *= m_transform;
+            d2 = a * k;
             break;
         }
     case RTGradientConic:
         {
-            m_fillGradientD2 = worldToScreen(1000);
-            worldToScreen(x, y);
-            m_fillGradientMatrix *= agg::trans_affine_translation(x, y);
+            // Centered at (x, y), starting on the x axis. Only the angle
+            // matters, so the range is just large enough for the resolution.
+            mtx *= agg::trans_affine_translation(x, y);
+            mtx *= m_transform;
+            d2 = 1000;
             break;
         }
+    default:
+        d2 = 1;
     }
-    m_fillGradientMatrix.invert();
+    mtx.invert();
+}
+
+//------------------------------------------------------------------------
+void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b)
+{
+    gradientSetup(type, x, y, a, b, m_fillGradientMatrix, m_fillGradientD1, m_fillGradientD2);
     m_fillType = type;
     m_hasFill = true;
 }
@@ -620,34 +643,7 @@ void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b
 //------------------------------------------------------------------------
 void Agg2D::lineGradient(RenderType type, double x, double y, double a, double b)
 {
-    m_lineGradientMatrix.reset();
-    m_lineGradientD1 = 0;
-    switch (type) {
-    case RTGradientLinear:
-        {
-            double angle = atan2(b-y, a-x);
-            m_lineGradientMatrix *= agg::trans_affine_rotation(angle);
-            m_lineGradientMatrix *= agg::trans_affine_translation(x, y);
-            m_lineGradientMatrix *= m_transform;
-            m_lineGradientD2 = sqrt((a-x) * (a-x) + (b-y) * (b-y));
-            break;
-        }
-    case RTGradientRadial:
-        {
-            m_lineGradientD2 = worldToScreen(a);
-            worldToScreen(x, y);
-            m_lineGradientMatrix *= agg::trans_affine_translation(x, y);
-            break;
-        }
-    case RTGradientConic:
-        {
-            m_lineGradientD2 = worldToScreen(1000);
-            worldToScreen(x, y);
-            m_lineGradientMatrix *= agg::trans_affine_translation(x, y);
-            break;
-        }
-    }
-    m_lineGradientMatrix.invert();
+    gradientSetup(type, x, y, a, b, m_lineGradientMatrix, m_lineGradientD1, m_lineGradientD2);
     m_strokeType = type;
     m_hasStroke = true;
 }
