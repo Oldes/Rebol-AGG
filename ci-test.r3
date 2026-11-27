@@ -257,6 +257,72 @@ group "draw: the target image"
 ]
 
 ;;=============================================================================
+group "draw: gradients"
+;;=============================================================================
+
+;; NOTE: the spread (pad/repeat/reflect) is optional and defaults to pad. It
+;; used to be read from an uninitialized member, so a gradient without an
+;; explicit spread drew nothing at all - or something, depending on garbage.
+;; Only the direction is checked here, not the colors' precision.
+--test-- "a linear fill gradient draws without a spread" [
+	d: draw 16x16 [pen off fill 'linear [255.0.0 0.0.255] 0x0 16x0 box 0x0 16x16]
+	l: px d 1 8
+	r: px d 14 8
+	any [
+		all [l/1 > l/3  r/3 > r/1  l/2 < 50  r/2 < 50]
+		reform ["left" mold l "right" mold r]
+	]
+]
+--test-- "a linear pen gradient draws without a spread" [
+	d: draw 16x16 [fill off pen 'linear [255.0.0 0.0.255] 0x0 16x0 line-width 8 line 0x8 16x8]
+	l: px d 1 8
+	r: px d 14 8
+	any [
+		all [l/1 > l/3  r/3 > r/1]
+		reform ["left" mold l "right" mold r]
+	]
+]
+--test-- "a radial fill gradient draws without a spread" [
+	d: draw 16x16 [pen off fill 'radial [255.0.0 0.0.255] 8x8 8 box 0x0 16x16]
+	c: px d 8 8
+	e: px d 0 0
+	any [
+		all [c/1 > c/3  e/3 > e/1]
+		reform ["center" mold c "corner" mold e]
+	]
+]
+;; NOTE: AGG's conic gradient is symmetric around the x axis (it uses the
+;; absolute angle), so the start color is on the right, the end on the left.
+--test-- "a conic fill gradient draws without a spread" [
+	d: draw 16x16 [pen off fill 'conic [255.0.0 0.0.255] 8x8 box 0x0 16x16]
+	r: px d 14 7
+	l: px d 1 7
+	any [
+		all [r/1 > r/3  l/3 > l/1]
+		reform ["right" mold r "left" mold l]
+	]
+]
+--test-- "a gradient without a spread draws the same each time" [
+	blk: [pen off fill 'linear [255.0.0 0.0.255] 0x0 16x0 box 0x0 16x16]
+	a: draw 16x16 blk
+	b: draw 16x16 blk
+	a == b
+]
+--test-- "pad is the default spread" [
+	a: draw 16x16 [pen off fill 'linear [255.0.0 0.0.255] 4x0 12x0 box 0x0 16x16]
+	b: draw 16x16 [pen off fill 'linear 'pad [255.0.0 0.0.255] 4x0 12x0 box 0x0 16x16]
+	a == b
+]
+--test-- "repeat and reflect are accepted" [
+	a: draw 16x16 [pen off fill 'linear 'repeat  [255.0.0 0.0.255] 0x0 4x0 box 0x0 16x16]
+	b: draw 16x16 [pen off fill 'linear 'reflect [255.0.0 0.0.255] 0x0 4x0 box 0x0 16x16]
+	all [
+		(px a 8 8) <> 255.255.255
+		(px b 8 8) <> 255.255.255
+	]
+]
+
+;;=============================================================================
 group "draw: push"
 ;;=============================================================================
 
@@ -339,6 +405,5 @@ group "draw: push"
 	d: draw 16x16 [pen off fill 255.0.0 push [fill 0.255.0 box 0x0 16x16]]
 	is? (px d 8 8) 0.255.0
 ]
-
 
 summary

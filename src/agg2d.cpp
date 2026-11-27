@@ -38,9 +38,12 @@ Agg2D::~Agg2D()
 }
 
 Agg2D::Agg2D() :
+    // NOTE: in the order of declaration (agg2d.h) - members are initialized
+    // in that order whatever the order here, and several of them take
+    // references to the ones declared before them.
     m_rbuf(),
     m_rbuf_fill(),
-    //m_img_fill(),
+    m_img_fill(),
     m_pixFormat(m_rbuf),
     m_pixFormatComp(m_rbuf),
     m_pixFormatPre(m_rbuf),
@@ -65,16 +68,25 @@ Agg2D::Agg2D() :
     m_masterAlpha(1.0),
     m_antiAliasGamma(1.0),
 
-    //m_fillColor(128, 128, 128, 255),
-    //m_lineColor(0,   0,   0),
-    m_fillGradient(),
-    m_lineGradient(),
+    m_hasStroke(true),
+    m_hasFill(false),
+    m_strokeType(RTColor),
+    m_fillType(RTColor),
+
+    m_fillColor(128, 128, 128, 255),
+    m_lineColor(0, 0, 0),
 
     m_lineCap(CapRound),
     m_lineJoin(JoinRound),
 
-    m_pointRadius(2,2),
+    m_arrow_color(0, 0, 0),
+    m_arrow_head(0),
+    m_arrow_tail(0),
 
+    m_fillGradient(),
+    m_lineGradient(),
+    m_fillGradientAdaptor(AdaptorPad),
+    m_lineGradientAdaptor(AdaptorPad),
     m_fillGradientMatrix(),
     m_lineGradientMatrix(),
     m_fillGradientD1(0.0),
@@ -105,8 +117,7 @@ Agg2D::Agg2D() :
     m_lineWidth(1),
     m_evenOddFlag(false),
 
-    m_hasFill(false),
-    m_hasStroke(true),
+    m_pointRadius(2,2),
 
     m_path(),
     m_transform(),
@@ -155,6 +166,8 @@ void Agg2D::attach(unsigned char* buf, unsigned width, unsigned height, int stri
     m_antiAliasGamma = 1.0;
     m_rasterizer.gamma(agg::gamma_none());
     m_blendMode = BlendAlpha;
+    m_fillGradientAdaptor = AdaptorPad;
+    m_lineGradientAdaptor = AdaptorPad;
 }
 
 
