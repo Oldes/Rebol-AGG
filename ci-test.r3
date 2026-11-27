@@ -257,6 +257,44 @@ group "draw: the target image"
 ]
 
 ;;=============================================================================
+group "draw: colors"
+;;=============================================================================
+
+;; NOTE: colors used to be converted from sRGB to linear on their way to the
+;; renderer (Agg2D's user color type was srgba8), which changed 73 of the 256
+;; levels of each channel.
+--test-- "a fill draws every gray level as given" [
+	bad: copy []
+	repeat v 256 [
+		c: as-color v - 1 v - 1 v - 1
+		d: draw 4x4 compose [pen off fill (c) box 0x0 4x4]
+		if c <> px d 2 2 [append bad v - 1]
+	]
+	any [empty? bad  reform [length? bad "levels changed, first:" mold copy/part bad 8]]
+]
+--test-- "a fill keeps the channels apart" [
+	d: draw 4x4 [pen off fill 75.150.225 box 0x0 4x4]
+	is? (px d 2 2) 75.150.225
+]
+--test-- "a pen draws every gray level as given" [
+	bad: copy []
+	repeat v 256 [
+		c: as-color v - 1 v - 1 v - 1
+		d: draw 8x8 compose [fill off pen (c) line-width 6 line 0x4 8x4]
+		if c <> px d 4 4 [append bad v - 1]
+	]
+	any [empty? bad  reform [length? bad "levels changed, first:" mold copy/part bad 8]]
+]
+--test-- "clear-clip uses the color as given" [
+	d: draw 4x4 [clear-clip 75.150.225]
+	is? (px d 2 2) 75.150.225
+]
+--test-- "a translucent fill is blended with the image" [
+	d: draw 4x4 [pen off fill 255.0.0.128 box 0x0 4x4]
+	near?/within (px d 2 2) 255.127.127 2
+]
+
+;;=============================================================================
 group "draw: gradients"
 ;;=============================================================================
 

@@ -113,13 +113,14 @@ class Agg2D
 public:
     friend class Agg2DRenderer;
 
-    // Use srgba8 as the "user" color type, even though the underlying color type 
-    // might be something else, such as rgba32. This allows code based on 
-    // 8-bit sRGB values to carry on working as before.
-    typedef agg::srgba8       Color;
+    // The "user" color type: 8-bit values which are used as they are.
+    // NOTE: this used to be srgba8, so every color was converted from sRGB to
+    // linear on its way to the renderer, changing 73 of the 256 levels of
+    // each channel. Rebol images hold the values the user gave, and the
+    // renderer blends them as they are, so there is nothing to convert.
+    typedef agg::rgba8        Color;
     // The color type and the array of the gradient lookup tables. A ramp
-    // built directly in these is used as it is - unlike one of `Color`s,
-    // which would be converted to sRGB and back, losing levels.
+    // built directly in these is used as it is, with no conversion.
     typedef ColorType         GradientColor;
     typedef GradientArray     GradientRamp;
     typedef agg::rect_i       Rect;
