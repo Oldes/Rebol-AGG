@@ -334,6 +334,19 @@ group "draw: gradients"
 	d: draw 16x16 [pen off fill 'linear [255.0.0 0.0 0.0.255 1.0] 8x0 16x0 box 0x0 16x16]
 	is? (px d 2 8) 255.0.0
 ]
+--test-- "the area padded after the end is the last color" [
+	d: draw 16x16 [pen off fill 'linear [255.0.0 0.0.255] 0x0 8x0 box 0x0 16x16]
+	near?/within (px d 14 8) 0.0.255 2
+]
+;; NOTE: the ramp had only four entries, so a long gradient came out in four
+;; flat bands. (The threshold is not 256: the highlights lose some levels,
+;; see the round trip of the ramp through srgba8.)
+--test-- "a long gradient is smooth" [
+	d: draw 256x4 [pen off fill 'linear [0.0.0 255.255.255] 0x0 256x0 box 0x0 256x4]
+	seen: make map! []
+	repeat x 256 [seen/(px d x - 1 2): true]
+	any [128 < length? seen  reform ["only" length? seen "distinct colors"]]
+]
 --test-- "three stops run through the middle one" [
 	d: draw 32x16 [pen off fill 'linear [255.0.0 0.255.0 0.0.255] 0x0 32x0 box 0x0 32x16]
 	l: px d 1 8

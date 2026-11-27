@@ -12,7 +12,7 @@
 #include "agg-commands.h"
 #include <algorithm>  // For std::sort, std::min, std::max
 
-#define GRADIENT_COLORS 4 //1024
+#define GRADIENT_COLORS 1024 // number of entries in a gradient color ramp
 
 struct Stop {
     agg::rgba8 color;
