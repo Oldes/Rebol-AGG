@@ -191,6 +191,7 @@ arc: [
     type   [
         'open  "Open arc (no fill closure)"
         'pie   "Pie slice (radial lines to center)"
+        'closed "Same as 'pie"
         'chord "Chord (connects arc ends)"
         optional
     ]
@@ -222,14 +223,14 @@ skew: [
     "Apply skew/shear transformation"
     angles [
         pair!   "Skew angles sx,sy in degrees"
-        number! "Uniform skew angle s in degrees"
+        number! "Skew angle sx in degrees (sy is 0)"
     ]
-    pivot [pair! "Optional pivot point for skew" optional]
+    pivot [pair! "Optional pivot point for skew, in the current coordinates" optional]
 ]
 rotate: [
     "Apply rotation transformation"
     angle  [number! "Rotation angle in degrees (auto-converted to radians)"]
-    center [pair!   "Optional rotation center/pivot" optional]
+    center [pair!   "Optional rotation center/pivot, in the current coordinates" optional]
 ]
 transform: [
     "Apply affine transformation relative to optional center"
@@ -303,7 +304,7 @@ shape: [
 ;- Image -----------------------------------------------------------------------
 image: [
     "Blit image at position or scaled to destination rect"
-    img      [image! "Source image"]
+    img      [image! "Source image, with premultiplied alpha (see `premultiply`)"]
     position [pair!  "Top-left destination position"]
     scale [
         optional
