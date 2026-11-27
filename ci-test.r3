@@ -9,8 +9,13 @@ Rebol [
 		kept away from antialiased edges, so the suite does not depend on
 		AGG's exact rasterization.
 
+		Nothing here needs a display or writes a file. One test starts a
+		child interpreter to see what the extension prints; it is skipped
+		when no child process can be started.
+
 		Usage:
-			r3 ci-test.r3
+			r3 ci-test.r3            ;; full run
+			r3 ci-test.r3 --quick    ;; skips the tests which start a process
 
 		Exits with 1 if any assertion failed, so it can gate CI.
 	}
@@ -24,10 +29,32 @@ system/options/log/rebol: 4
 ;; previously installed copy, which would import cleanly and quietly make
 ;; every test below meaningless.
 try [system/modules/agg: none]
-;; use current directory as a modules location
+
+;; The current directory is where a local build puts the extension.
 system/options/modules: what-dir
 
-;; import the extension
+if CI?: any [
+	"true" = get-env "CI"
+	"true" = get-env "GITHUB_ACTIONS"
+	"true" = get-env "TRAVIS"
+	"true" = get-env "CIRCLECI"
+	"true" = get-env "GITLAB_CI"
+][
+	;; configure modules location for the CI test
+	system/options/modules: dirize to-rebol-file any [
+		get-env 'REBOL_MODULES_DIR
+		what-dir
+	]
+]
+
+;; Honour an explicit directory outside CI as well, so a local run can be
+;; pointed at the build output without pretending to be a CI runner.
+if all [not CI?  modules-dir: get-env 'REBOL_MODULES_DIR][
+	system/options/modules: dirize to-rebol-file modules-dir
+]
+
+;; NOTE: nothing is exported; the commands are reached through the module.
+;; `draw` is bound here so the tests read like the docs.
 agg: import 'agg
 
 print as-yellow "Content of the module..."
@@ -87,6 +114,14 @@ group: func ["Starts a named group of tests" name [string!]][
 	print [as-purple "[skip]" name]
 ]
 
+--rejects--: func [
+	"Checks that the code is refused with an error"
+	label [string!]
+	code  [block!]
+][
+	--test-- ajoin [label " is refused"] compose/only [error? try (code)]
+]
+
 ;; Compares a result with what it should be and hands back the actual value
 ;; when they differ, so the failure line shows it.
 is?: func ["Compares a value with the expected one" value expected][
@@ -109,20 +144,44 @@ summary: does [
 ]
 
 ;;=============================================================================
-;; Fixtures
+;; Options and fixtures
 ;;=============================================================================
+
+args: system/options/args
+quick?: did find args "--quick" ;; skips the tests which start a process
 
 ;; Pixel accessors. X and Y are ZERO based, like the coordinates of the draw
 ;; dialect itself; the image index is one based.
+;; A fetched pixel is always a four byte tuple (see Set_Tuple_Pixel in the
+;; interpreter), so the alpha is always there.
 px: func ["Returns the RGB of one pixel" img [image!] x [integer!] y [integer!] /local t][
 	t: img/(1 + x + (y * img/width))
-	to tuple! reduce [t/1 t/2 t/3]
+	t/4: none ;; removes alpha
+	t
 ]
 pa: func ["Returns the alpha of one pixel" img [image!] x [integer!] y [integer!]][
-	pick img/(1 + x + (y * img/width)) 4
+	img/(1 + x + (y * img/width))/4
+]
+
+;; Colors which come out of a gradient are sampled at the pixel's center, so
+;; even the pixel over the first stop is already a step into the gradient.
+near?: func [
+	"Compares two colors, allowing for a small difference in each channel"
+	color [tuple!] expected [tuple!]
+	/within diff [integer!]
+	/local n
+][
+	n: 0
+	repeat i 3 [n: max n absolute color/:i - expected/:i]
+	any [
+		n <= any [diff 6]
+		ajoin ["got " mold color " instead of " mold expected]
+	]
 ]
 
 ;; A 4x4 fully opaque green image, used as a fill pattern.
+;; NOTE: made by `make image!`, not by `draw`, so that the fixtures do not
+;; depend on the code under test.
 src: make image! reduce [4x4 0.255.0]
 
 ;;=============================================================================
@@ -137,6 +196,11 @@ group "Module surface"
 ;; `test` is a scratch pad for native experiments and is commented out in
 ;; the specification - a build which exposes it was made with it enabled.
 --test-- "test is not part of the module" [none? in agg 'test]
+--test-- "init-words is gone" [none? in agg 'init-words]
+--test-- "draw documents itself" [
+	spec: spec-of :agg/draw
+	all [string? first spec  not empty? first spec]
+]
 
 ;;=============================================================================
 group "draw: the target image"
@@ -150,6 +214,19 @@ group "draw: the target image"
 	draw im [pen off fill 0.0.255 box 0x0 8x8]
 	is? (px im 4 4) 0.0.255
 ]
+--test-- "the image which was drawn into is the one returned" [
+	im: make image! 4x4
+	out: draw im [pen off fill 255.0.0 box 0x0 4x4]
+	all [image? out  (px out 2 2) == 255.0.0  (px im 2 2) == 255.0.0]
+]
+--test-- "an empty dialect leaves the image alone" [
+	im: make image! 4x4
+	draw im []
+	is? (px im 0 0) 255.255.255
+]
+
+--rejects-- "draw with a string as the target" [draw "nope" []]
+--rejects-- "draw with a string as commands"   [draw 8x8 "nope"]
 
 ;; The scene the extension was first tested with.
 --test-- "pentagram scene" [
@@ -262,5 +339,6 @@ group "draw: push"
 	d: draw 16x16 [pen off fill 255.0.0 push [fill 0.255.0 box 0x0 16x16]]
 	is? (px d 8 8) 0.255.0
 ]
+
 
 summary
