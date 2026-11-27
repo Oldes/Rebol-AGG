@@ -746,6 +746,93 @@ group "draw: gradients"
 ]
 
 ;;=============================================================================
+group "draw: keyword arguments"
+;;=============================================================================
+
+;; A keyword argument is a word - like in the Blend2D extension, Rebol 2 and
+;; Red draw - and a lit-word works as well. It is recognized before it would
+;; be evaluated, so a native named the same (`round`) or a variable named the
+;; same (`linear`) does not hide it. A word whose value is a keyword works too,
+;; and a get-word always means the value.
+;; NOTE: `line-cap` used to take no words at all (only integers), and `blend`
+;; and the gradient type and spread only lit-words.
+
+;; The end of a 4 wide line from 4x4 to 8x4: the pixel (9, 4) is covered by
+;; a square cap, partly by a round one, not by a butt one.
+cap-at: func [cap] [px draw 16x8 compose [pen 0.0.0 line-width 4 line-cap (cap) line 4x4 8x4] 9 4]
+--test-- "line-cap butt"      [is? cap-at 'butt 255.255.255]
+--test-- "line-cap square"    [is? cap-at 'square 0.0.0]
+--test-- "line-cap round"     [t: cap-at 'round  all [t <> 0.0.0  t <> 255.255.255]]
+--test-- "line-cap as a lit-word" [is? cap-at to lit-word! 'square 0.0.0]
+--test-- "line-cap as an integer" [is? cap-at 1 0.0.0]
+--test-- "line-cap from a variable" [
+	cap: 'square
+	is? (px draw 16x8 [pen 0.0.0 line-width 4 line-cap cap line 4x4 8x4] 9 4) 0.0.0
+]
+--test-- "a line-join is not a line-cap" [
+	;; skipped, so the default (round) cap stays
+	(cap-at 'miter) == (cap-at 'round)
+]
+
+;; A right angle drawn 8 wide: the outer corner pixel (13, 2) is covered by a
+;; miter join only.
+join-at: func [join] [px draw 16x16 compose [pen 0.0.0 line-width 8 line-join (join) line 2x6 10x6 10x14] 13 3]
+--test-- "line-join miter"  [is? join-at 'miter 0.0.0]
+--test-- "line-join bevel"  [is? join-at 'bevel 255.255.255]
+--test-- "line-join round is the join, not the native" [(join-at 'round) <> (join-at 'miter)]
+--test-- "line-join as a lit-word" [is? join-at to lit-word! 'miter 0.0.0]
+
+--test-- "blend with a word" [
+	a: draw 4x4 [pen off fill 128.128.128 box 0x0 4x4 blend multiply box 0x0 4x4]
+	is? (px a 2 2) 64.64.64
+]
+--test-- "blend with a lit-word" [
+	a: draw 4x4 [pen off fill 128.128.128 box 0x0 4x4 blend 'multiply box 0x0 4x4]
+	is? (px a 2 2) 64.64.64
+]
+--test-- "blend with a word which is not a mode is skipped" [
+	a: draw 4x4 [pen off fill 128.128.128 box 0x0 4x4 blend round box 0x0 4x4]
+	is? (px a 2 2) 128.128.128
+]
+
+--test-- "a gradient type and spread as words" [
+	a: draw 16x4 [pen off fill linear repeat [255.0.0 0.0.255] 0x0 4x0 box 0x0 16x4]
+	b: draw 16x4 [pen off fill 'linear 'repeat [255.0.0 0.0.255] 0x0 4x0 box 0x0 16x4]
+	all [a == b  (px a 5 2) <> (px a 7 2)]
+]
+--test-- "a pen gradient type as a word" [
+	a: draw 16x8 [fill off pen linear [255.0.0 0.0.255] 0x0 16x0 line-width 8 line 0x4 16x4]
+	b: draw 16x8 [fill off pen 'linear [255.0.0 0.0.255] 0x0 16x0 line-width 8 line 0x4 16x4]
+	all [a == b  (px a 1 4) <> (px a 14 4)]
+]
+--test-- "a variable named like a keyword does not hide it" [
+	use [linear] [
+		linear: 0.255.0
+		d: draw 16x4 [pen off fill linear [255.0.0 0.0.255] 0x0 16x0 box 0x0 16x4]
+	]
+	t: px d 1 2
+	any [t/1 > t/2  reform ["got" mold t]]
+]
+--test-- "a get-word is always the value" [
+	use [linear] [
+		linear: 0.255.0
+		d: draw 4x4 [pen off fill :linear box 0x0 4x4]
+	]
+	is? (px d 2 2) 0.255.0
+]
+--test-- "a gradient type from a variable" [
+	kind: 'linear
+	a: draw 16x4 [pen off fill kind [255.0.0 0.0.255] 0x0 16x0 box 0x0 16x4]
+	b: draw 16x4 [pen off fill linear [255.0.0 0.0.255] 0x0 16x0 box 0x0 16x4]
+	a == b
+]
+--test-- "an arc type from a variable" [
+	kind: 'pie
+	a: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90 kind]
+	b: draw 16x16 [pen off fill 255.0.0 arc 8x8 7x7 0 90 pie]
+	a == b
+]
+;;=============================================================================
 group "draw: vector arguments"
 ;;=============================================================================
 

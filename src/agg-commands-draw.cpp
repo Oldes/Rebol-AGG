@@ -117,7 +117,129 @@ static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_ind
 }
 
 
+//== keyword arguments ========================================================
+// Each table lists the keywords valid at one position (see agg_fetch_keyword).
 
+static const AGG_KEYWORD kw_line_cap[] = {
+    {W_AGG_ARG_BUTT,        Agg2D::CapButt},
+    {W_AGG_ARG_SQUARE,      Agg2D::CapSquare},
+    {W_AGG_ARG_ROUND,       Agg2D::CapRound},
+    {W_AGG_ARG_ROUND_IN,    Agg2D::CapRoundIn},
+    {W_AGG_ARG_TRIANGLE,    Agg2D::CapTriangle},
+    {W_AGG_ARG_TRIANGLE_IN, Agg2D::CapTriangleIn},
+    {0, 0}
+};
+static const AGG_KEYWORD kw_line_join[] = {
+    {W_AGG_ARG_MITER,        Agg2D::JoinMiter},
+    {W_AGG_ARG_BEVEL,        Agg2D::JoinBevel},
+    {W_AGG_ARG_ROUND,        Agg2D::JoinRound},
+    {W_AGG_ARG_MITER_ROUND,  Agg2D::JoinMiterRound},
+    {W_AGG_ARG_MITER_REVERT, Agg2D::JoinMiterRevert},
+    {0, 0}
+};
+static const AGG_KEYWORD kw_blend[] = {
+    {W_AGG_ARG_CLEAR,            Agg2D::BlendClear},
+    {W_AGG_ARG_SOURCE_COPY,      Agg2D::BlendSrc},
+    {W_AGG_ARG_DESTINATION_COPY, Agg2D::BlendDst},
+    {W_AGG_ARG_SOURCE_OVER,      Agg2D::BlendSrcOver},
+    {W_AGG_ARG_DESTINATION_OVER, Agg2D::BlendDstOver},
+    {W_AGG_ARG_SOURCE_IN,        Agg2D::BlendSrcIn},
+    {W_AGG_ARG_DESTINATION_IN,   Agg2D::BlendDstIn},
+    {W_AGG_ARG_SOURCE_OUT,       Agg2D::BlendSrcOut},
+    {W_AGG_ARG_DESTINATION_OUT,  Agg2D::BlendDstOut},
+    {W_AGG_ARG_SOURCE_ATOP,      Agg2D::BlendSrcAtop},
+    {W_AGG_ARG_DESTINATION_ATOP, Agg2D::BlendDstAtop},
+    {W_AGG_ARG_XOR,              Agg2D::BlendXor},
+    {W_AGG_ARG_ADD,              Agg2D::BlendAdd},
+    {W_AGG_ARG_MULTIPLY,         Agg2D::BlendMultiply},
+    {W_AGG_ARG_SCREEN,           Agg2D::BlendScreen},
+    {W_AGG_ARG_OVERLAY,          Agg2D::BlendOverlay},
+    {W_AGG_ARG_DARKEN,           Agg2D::BlendDarken},
+    {W_AGG_ARG_LIGHTEN,          Agg2D::BlendLighten},
+    {W_AGG_ARG_COLOR_DODGE,      Agg2D::BlendColorDodge},
+    {W_AGG_ARG_COLOR_BURN,       Agg2D::BlendColorBurn},
+    {W_AGG_ARG_HARD_LIGHT,       Agg2D::BlendHardLight},
+    {W_AGG_ARG_SOFT_LIGHT,       Agg2D::BlendSoftLight},
+    {W_AGG_ARG_DIFFERENCE,       Agg2D::BlendDifference},
+    {W_AGG_ARG_EXCLUSION,        Agg2D::BlendExclusion},
+    {0, 0}
+};
+static const AGG_KEYWORD kw_gradient[] = {
+    {W_AGG_ARG_LINEAR, Agg2D::RTGradientLinear},
+    {W_AGG_ARG_RADIAL, Agg2D::RTGradientRadial},
+    {W_AGG_ARG_CONIC,  Agg2D::RTGradientConic},
+    {0, 0}
+};
+static const AGG_KEYWORD kw_spread[] = {
+    {W_AGG_ARG_PAD,     Agg2D::AdaptorPad},
+    {W_AGG_ARG_REPEAT,  Agg2D::AdaptorRepeat},
+    {W_AGG_ARG_REFLECT, Agg2D::AdaptorReflect},
+    {0, 0}
+};
+static const AGG_KEYWORD kw_arc[] = {
+    {W_AGG_ARG_OPEN,   Agg2D::ArcOpen},
+    {W_AGG_ARG_PIE,    Agg2D::ArcPie},
+    {W_AGG_ARG_CLOSED, Agg2D::ArcPie},
+    {W_AGG_ARG_CHORD,  Agg2D::ArcChord},
+    {0, 0}
+};
+
+// The rest of `fill <gradient-type> ...` (or `pen ...`, when `line` is set):
+// [spread] (block! | colors...) offset [end-point | radius]
+static bool process_gradient(Agg2D *gc, REBSER *cmds, REBCNT &index, int kind, bool line) {
+    RXIARG arg[2];
+    REBCNT type;
+    int spread;
+
+    if (agg_fetch_keyword(cmds, &index, kw_spread, &spread)) {
+        if (line) gc->lineGradientAdaptor((Agg2D::AdaptorType)spread);
+        else      gc->fillGradientAdaptor((Agg2D::AdaptorType)spread);
+    }
+    RESOLVE_ARG(0)
+    if (type == RXT_BLOCK || type == RXT_TUPLE) {
+        Agg2D::GradientRamp ga(GRADIENT_COLORS);
+        REBCNT idx;
+        bool ok;
+        if (type == RXT_BLOCK) {
+            // tuple/number pairs to populate the color array
+            idx = ARG_INDEX(0);
+            ok = fill_color_array_multistop(ga, ARG_SERIES(0), &idx);
+        } else {
+            // For Red's compatibility colors directly in commands block
+            index--;
+            ok = fill_color_array_multistop(ga, cmds, &index);
+        }
+        if (ok) {
+            if (line) gc->lineGradient(ga);
+            else      gc->fillGradient(ga);
+        }
+        // next value...
+        RESOLVE_ARG(0)
+    }
+    // Offset must be a pair.
+    if (type != RXT_PAIR) goto error;
+    // The rest depends on type of the gradient...
+    switch (kind) {
+    case Agg2D::RTGradientLinear:
+        RESOLVE_ARG_PAIR(1)  // ending point
+        //TODO: start/end could be optional like in Red
+        if (line) gc->lineGradient(Agg2D::RTGradientLinear, ARG_PAIR(0), ARG_PAIR(1));
+        else      gc->fillGradient(Agg2D::RTGradientLinear, ARG_PAIR(0), ARG_PAIR(1));
+        break;
+    case Agg2D::RTGradientRadial:
+        RESOLVE_ARG_NUMBER(1)  // radius
+        if (line) gc->lineGradient(Agg2D::RTGradientRadial, ARG_PAIR(0), ARG_NUMBER(1));
+        else      gc->fillGradient(Agg2D::RTGradientRadial, ARG_PAIR(0), ARG_NUMBER(1));
+        break;
+    case Agg2D::RTGradientConic:
+        if (line) gc->lineGradient(Agg2D::RTGradientConic, ARG_PAIR(0));
+        else      gc->fillGradient(Agg2D::RTGradientConic, ARG_PAIR(0));
+        break;
+    }
+    return true;
+error:
+    return false;
+}
 
 static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
     RXIARG arg[ARG_BUFFER_SIZE];
@@ -127,7 +249,8 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
     Agg2D::LineJoin join_type;
     Agg2D::LineCap   cap_type;
     double rot, rx, ry, cx, cy, sx, sy, tx, ty;
-    REBCNT word, idx, num, avail;
+    REBCNT idx, num, avail;
+    int kw; // a keyword's value
     Agg2D::Transformations tr;
     REBSER *ser;
 
@@ -148,6 +271,10 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         case W_AGG_CMD_FILL:
         case W_AGG_CMD_FILL_PEN:
             // Set fill color or toggle for subsequent path rendering
+            if (agg_fetch_keyword(cmds, &index, kw_gradient, &kw)) {
+                if (!process_gradient(gc, cmds, index, kw, false)) goto error;
+                break;
+            }
             RESOLVE_ARG(0) /// color
             if (type == RXT_TUPLE) {
                 gc->fillColor(AS_RGBA(arg[0])); // RGBA color value
@@ -161,64 +288,6 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 int h = arg[0].height;
                 gc->fillImage(pixels, w, h, w * PixelFormat::pix_width);
             }
-            else if (type == RXT_LIT_WORD) {
-                word = RL_FIND_WORD(Agg_arg_words, arg[0].int32a);
-                if (word == W_AGG_ARG_LINEAR || word == W_AGG_ARG_RADIAL || word == W_AGG_ARG_CONIC) {
-                    RESOLVE_ARG(0)
-                    if (type == RXT_LIT_WORD) {
-                        Agg2D::AdaptorType spread;
-                        switch (RL_FIND_WORD(Agg_arg_words, arg[0].int32a)) {
-                        case W_AGG_ARG_PAD:     spread = Agg2D::AdaptorPad;     break;
-                        case W_AGG_ARG_REPEAT:  spread = Agg2D::AdaptorRepeat;  break;
-                        case W_AGG_ARG_REFLECT: spread = Agg2D::AdaptorReflect; break;
-                        default: goto error;
-                        }
-                        gc->fillGradientAdaptor(spread);
-                        // next value...
-                        RESOLVE_ARG(0)
-                    }
-                    if (type == RXT_BLOCK) {
-                        // tuple/number pairs to populate the color array
-                        Agg2D::GradientRamp ga(GRADIENT_COLORS);
-                        REBCNT idx = ARG_INDEX(0);
-                        if (fill_color_array_multistop(ga, ARG_SERIES(0), &idx)) {
-                            gc->fillGradient(ga);
-                        }
-                        else {
-                            // report that the block was not valid?
-                        }
-                        // next value...
-                        RESOLVE_ARG(0)
-                    } else if (type == RXT_TUPLE) {
-                        // For Red's compatibility colors directly in commands block
-                        index--;
-                        Agg2D::GradientRamp ga(GRADIENT_COLORS);
-                        if (fill_color_array_multistop(ga, cmds, &index)) {
-                            gc->fillGradient(ga);
-                            RESOLVE_ARG(0)
-                        }
-                        
-                    }
-                    // Offset must be a pair.
-                    if (type != RXT_PAIR) goto error;
-                    // The rest depends on type of the gradient...
-                    switch (word) {
-                    case W_AGG_ARG_LINEAR:
-                        RESOLVE_ARG_PAIR(1)  // ending point
-                        //TODO: start/end could be optional like in Red
-                        gc->fillGradient(Agg2D::RTGradientLinear, ARG_PAIR(0), ARG_PAIR(1));
-                        break;
-                    case W_AGG_ARG_RADIAL:
-                        RESOLVE_ARG_NUMBER(1)  // radius
-                        gc->fillGradient(Agg2D::RTGradientRadial,ARG_PAIR(0), ARG_NUMBER(1));
-                        break;
-                    case W_AGG_ARG_CONIC:
-                        gc->fillGradient(Agg2D::RTGradientConic,ARG_PAIR(0));
-                        break;
-                    }
-                }
-                else goto error;
-            }
             else goto error;
             break;
 
@@ -226,69 +295,16 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         /// Set stroke color or toggle for subsequent path rendering
         case W_AGG_CMD_PEN:
         case W_AGG_CMD_LINE_COLOR:
+            if (agg_fetch_keyword(cmds, &index, kw_gradient, &kw)) {
+                if (!process_gradient(gc, cmds, index, kw, true)) goto error;
+                break;
+            }
             RESOLVE_ARG(0) /// color
             if (type == RXT_TUPLE) {
                 gc->lineColor(AS_RGBA(arg[0])); // RGBA color value   
             }
             else if (type == RXT_LOGIC || type == RXT_NONE) {
                 gc->lineColor(ARG_BOOL(0));     // true=enabled false=disabled
-            }
-            else if (type == RXT_LIT_WORD) {
-                word = RL_FIND_WORD(Agg_arg_words, arg[0].int32a);
-                if (word == W_AGG_ARG_LINEAR || word == W_AGG_ARG_RADIAL || word == W_AGG_ARG_CONIC) {
-                    RESOLVE_ARG(0)
-                    if (type == RXT_LIT_WORD) {
-                        Agg2D::AdaptorType spread;
-                        switch (RL_FIND_WORD(Agg_arg_words, arg[0].int32a)) {
-                        case W_AGG_ARG_PAD:     spread = Agg2D::AdaptorPad;     break;
-                        case W_AGG_ARG_REPEAT:  spread = Agg2D::AdaptorRepeat;  break;
-                        case W_AGG_ARG_REFLECT: spread = Agg2D::AdaptorReflect; break;
-                        default: goto error;
-                        }
-                        gc->lineGradientAdaptor(spread);
-                        // next value...
-                        RESOLVE_ARG(0)
-                    }
-                    if (type == RXT_BLOCK) {
-                        // tuple/number pairs to populate the color array
-                        Agg2D::GradientRamp ga(GRADIENT_COLORS);
-                        REBCNT idx = ARG_INDEX(0);
-                        if (fill_color_array_multistop(ga, ARG_SERIES(0), &idx)) {
-                            gc->lineGradient(ga);
-                        }
-                        else {
-                            // report that the block was not valid?
-                        }
-                        // next value...
-                        RESOLVE_ARG(0)
-                    } else {
-                        // For Red's compatibility colors directly in commands block
-                        index--;
-                        Agg2D::GradientRamp ga(GRADIENT_COLORS);
-                        if (fill_color_array_multistop(ga, cmds, &index)) {
-                            gc->lineGradient(ga);
-                        }
-                        RESOLVE_ARG(0)
-                    }
-                    // Offset must be a pair.
-                    if (type != RXT_PAIR) goto error;
-                    // The rest depends on type of the gradient...
-                    switch (word) {
-                    case W_AGG_ARG_LINEAR:
-                        RESOLVE_ARG_PAIR(1)  // ending point
-                        //TODO: start/end could be optional like in Red
-                        gc->lineGradient(Agg2D::RTGradientLinear, ARG_PAIR(0), ARG_PAIR(1));
-                        break;
-                    case W_AGG_ARG_RADIAL:
-                        RESOLVE_ARG_NUMBER(1)  // radius
-                        gc->lineGradient(Agg2D::RTGradientRadial,ARG_PAIR(0), ARG_NUMBER(1));
-                        break;
-                    case W_AGG_ARG_CONIC:
-                        gc->lineGradient(Agg2D::RTGradientConic,ARG_PAIR(0));
-                        break;
-                    }
-                }
-                else goto error;
             }
             else goto error;
             break;
@@ -310,29 +326,12 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         ///////////////////////////////////////////////////////////////////////////
         /// Set line join style for subsequent path rendering
         case W_AGG_CMD_LINE_JOIN:
-
-            if (agg_fetch_word(cmds, index, Agg_arg_words, &word)) {
-                if (word == W_AGG_ARG_MITER) {
-                    join_type = Agg2D::JoinMiter;  // Sharp corners
-                }
-                else if (word == W_AGG_ARG_BEVEL) {
-                    join_type = Agg2D::JoinBevel;  // Bevel (cut-off corners)
-                }
-                else if (word == W_AGG_ARG_ROUND) {
-                    join_type = Agg2D::JoinRound;  // Round corners
-                }
-                else if (word == W_AGG_ARG_MITER_ROUND) {
-                    join_type = Agg2D::JoinMiterRound;  // Miter with rounded truncation
-                }
-                else if (word == W_AGG_ARG_MITER_REVERT) {
-                    join_type = Agg2D::JoinMiterRevert;  // Miter with revert-to-bevel fallback
-                }
-                else goto error;
-                index++;
+            if (agg_fetch_keyword(cmds, &index, kw_line_join, &kw)) {
+                join_type = static_cast<Agg2D::LineJoin>(kw);
             }
             else {
                 RESOLVE_ARG(0)
-                /// Raw numeric cap enum value
+                /// Raw numeric join enum value
                 if (type == RXT_INTEGER) {
                     join_type = static_cast<Agg2D::LineJoin>(ARG_INT64(0));
                 }
@@ -344,44 +343,23 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         ///////////////////////////////////////////////////////////////////////////
         /// Set line cap style for path endpoints
         case W_AGG_CMD_LINE_CAP:
-            RESOLVE_ARG(0)
-            /// Raw numeric cap enum value
-            if (type == RXT_INTEGER) {
-                cap_type = static_cast<Agg2D::LineCap>(ARG_INT64(0));
+            if (agg_fetch_keyword(cmds, &index, kw_line_cap, &kw)) {
+                cap_type = static_cast<Agg2D::LineCap>(kw);
             }
-            else if (type == RXT_WORD) {
-                REBCNT word = ARG_WORD(0);
-                if (word == W_AGG_ARG_BUTT) {
-                    // Flat end perpendicular to line direction
-                    cap_type = Agg2D::CapButt;
-                }
-                else if (word == W_AGG_ARG_SQUARE) {
-                    // Square extension beyond endpoint
-                    cap_type = Agg2D::CapSquare;
-                }
-                else if (word == W_AGG_ARG_ROUND) {
-                    // Circular semicircle at endpoint
-                    cap_type = Agg2D::CapRound;
-                }
-                else if (word == W_AGG_ARG_ROUND_IN) {
-                    // Inner circular semicircle
-                    cap_type = Agg2D::CapRoundIn;
-                }
-                else if (word == W_AGG_ARG_TRIANGLE) {
-                    // Triangle pointing away from endpoint
-                    cap_type = Agg2D::CapTriangle;
-                }
-                else if (word == W_AGG_ARG_TRIANGLE_IN) {
-                    // Inner triangle
-                    cap_type = Agg2D::CapTriangleIn;
+            else {
+                RESOLVE_ARG(0)
+                /// Raw numeric cap enum value
+                if (type == RXT_INTEGER) {
+                    cap_type = static_cast<Agg2D::LineCap>(ARG_INT64(0));
                 }
                 else goto error;
             }
-            else goto error;
             gc->lineCap(cap_type);
             // AGG cannot set different START/END caps like Blend2D,
-            // so the optional second argument is ignored.
-            RESOLVE_INT_ARG_OPTIONAL(1); // end cap
+            // so the optional second cap is consumed and ignored.
+            if (!agg_fetch_keyword(cmds, &index, kw_line_cap, &kw)) {
+                RESOLVE_INT_ARG_OPTIONAL(1); // end cap
+            }
             break;
 
         ///////////////////////////////////////////////////////////////////////////
@@ -425,40 +403,8 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         case W_AGG_CMD_BLEND:
-            RESOLVE_ARG(0)
-            if (type == RXT_LIT_WORD) {
-                REBCNT word = ARG_WORD(0);
-                Agg2D::BlendMode mode;
-                switch(word){
-                case W_AGG_ARG_CLEAR:            mode = Agg2D::BlendClear; break;
-                case W_AGG_ARG_SOURCE_COPY:      mode = Agg2D::BlendSrc; break;
-                case W_AGG_ARG_DESTINATION_COPY: mode = Agg2D::BlendDst; break;
-                case W_AGG_ARG_SOURCE_OVER:      mode = Agg2D::BlendSrcOver; break;
-                case W_AGG_ARG_DESTINATION_OVER: mode = Agg2D::BlendDstOver; break;
-                case W_AGG_ARG_SOURCE_IN:        mode = Agg2D::BlendSrcIn; break;
-                case W_AGG_ARG_DESTINATION_IN:   mode = Agg2D::BlendDstIn; break;
-                case W_AGG_ARG_SOURCE_OUT:       mode = Agg2D::BlendSrcOut; break;
-                case W_AGG_ARG_DESTINATION_OUT:  mode = Agg2D::BlendDstOut; break;
-                case W_AGG_ARG_SOURCE_ATOP:      mode = Agg2D::BlendSrcAtop; break;
-                case W_AGG_ARG_DESTINATION_ATOP: mode = Agg2D::BlendDstAtop; break;
-                case W_AGG_ARG_XOR:              mode = Agg2D::BlendXor; break;
-                case W_AGG_ARG_ADD:              mode = Agg2D::BlendAdd; break;
-                case W_AGG_ARG_MULTIPLY:         mode = Agg2D::BlendMultiply; break;
-                case W_AGG_ARG_SCREEN:           mode = Agg2D::BlendScreen; break;
-                case W_AGG_ARG_OVERLAY:          mode = Agg2D::BlendOverlay; break;
-                case W_AGG_ARG_DARKEN:           mode = Agg2D::BlendDarken; break;
-                case W_AGG_ARG_LIGHTEN:          mode = Agg2D::BlendLighten; break;
-                case W_AGG_ARG_COLOR_DODGE:      mode = Agg2D::BlendColorDodge; break;
-                case W_AGG_ARG_COLOR_BURN:       mode = Agg2D::BlendColorBurn; break;
-                case W_AGG_ARG_HARD_LIGHT:       mode = Agg2D::BlendHardLight; break;
-                case W_AGG_ARG_SOFT_LIGHT:       mode = Agg2D::BlendSoftLight; break;
-                case W_AGG_ARG_DIFFERENCE:       mode = Agg2D::BlendDifference; break;
-                case W_AGG_ARG_EXCLUSION:        mode = Agg2D::BlendExclusion; break;
-                default: goto error;
-                }
-                gc->blendMode(mode);
-            }
-            else goto error;
+            if (!agg_fetch_keyword(cmds, &index, kw_blend, &kw)) goto error;
+            gc->blendMode(static_cast<Agg2D::BlendMode>(kw));
             break;
 
         ///////////////////////////////////////////////////////////////////////////
@@ -675,13 +621,8 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             // The optional type. Only a word which IS one is consumed - any
             // other word belongs to what follows (`triangle` and `clear` are
             // argument words and command names at the same time).
-            if (agg_fetch_word(cmds, index, Agg_arg_words, &word)) {
-                switch (word) {
-                case W_AGG_ARG_PIE:
-                case W_AGG_ARG_CLOSED: arc_type = Agg2D::ArcPie;   index++; break; /// Pie slice (radial lines to center)
-                case W_AGG_ARG_CHORD:  arc_type = Agg2D::ArcChord; index++; break; /// Chord (connects arc ends)
-                case W_AGG_ARG_OPEN:                               index++; break;
-                }
+            if (agg_fetch_keyword(cmds, &index, kw_arc, &kw)) {
+                arc_type = static_cast<Agg2D::ArcType>(kw); /// open, pie (closed) or chord
             }
             gc->arc(ARG_PAIR(0), ARG_PAIR(1), AS_RADIANS(ARG_NUMBER(2)), AS_RADIANS(ARG_NUMBER(3)), arc_type);
             break;     

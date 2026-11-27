@@ -3,6 +3,12 @@ Rebol [
     version: 0.1.0
 ]
 
+;; A keyword argument (written here as 'word) is a word or a lit-word: `butt`
+;; and `'butt` are the same. It is recognized before it would be evaluated, so
+;; a native or a variable named the same does not hide it. A word whose value is
+;; a keyword is also taken as that keyword; a get-word is always just its value.
+;; A word which is not a keyword valid at that position makes the command skipped.
+
 ;- State Attributes (setup before drawing) -------------------------------------
 fill:
 fill-pen:
@@ -41,19 +47,25 @@ line-join: [
         'round        "Round corners"
         'miter-round  "Miter with rounded truncation"
         'miter-revert "Miter with revert-to-bevel fallback"
+        integer!      "Raw numeric join enum value"
     ]
 ]
 
 line-cap: [
     "Set line cap style for path endpoints"
     cap [
-        integer!      "Raw numeric cap enum value"
         'butt         "Flat end perpendicular to line direction"
         'square       "Square extension beyond endpoint"
         'round        "Circular semicircle at endpoint"
         'round-in     "Inner circular semicircle"
         'triangle     "Triangle pointing away from endpoint"
         'triangle-in  "Inner triangle"
+        integer!      "Raw numeric cap enum value"
+    ]
+    end-cap [
+        'butt 'square 'round 'round-in 'triangle 'triangle-in integer!
+        "Ignored (AGG uses one cap for both ends)"
+        optional
     ]
 ]
 

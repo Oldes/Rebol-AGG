@@ -30,6 +30,20 @@
 // Reads a word at `index` and maps it through `words`; TRUE when it is one.
 REBOOL agg_fetch_word(REBSER *cmds, REBCNT index, u32* words, REBCNT *cmd);
 
+// One keyword which is valid at some position of the dialect, and the value
+// it stands for. A table of them ends with a zero `word`.
+typedef struct {
+	REBCNT word;  // W_AGG_ARG_*
+	int    value;
+} AGG_KEYWORD;
+
+// Reads a keyword argument at `*index`: a word or lit-word which is in `keys`,
+// taken before it would be evaluated (so a native or variable named the same
+// does not hide it), else a value which resolves to such a word. On a match it
+// stores the keyword's value, moves past it and returns TRUE; else it returns
+// FALSE and consumes nothing.
+REBOOL agg_fetch_keyword(REBSER *cmds, REBCNT *index, const AGG_KEYWORD *keys, int *value);
+
 
 #ifndef PI
 #define PI 3.14159265358979323846264338327950288
