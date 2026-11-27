@@ -3,6 +3,11 @@ Rebol [
     version: 0.1.0
 ]
 
+;; A /flag is optional, like a function refinement: any of them, in any order.
+;; In the block it is written as a word or a lit-word (`sweep` or `'sweep`).
+;; The smooth curves (curv, qcurv) take their first control point from the
+;; previous curve, reflected; with no curve before, it is the current point.
+
 move: [
     "Move path pen to absolute position"
     position [pair! "X/Y coordinates"]
@@ -50,13 +55,13 @@ curve-by: [
     end-delta [pair! "Relative endpoint delta"]
 ]
 curv: [
-    "Add one or more smooth cubic Bézier curve4 segments (relative controls)"
-    control1 [pair! "First control point (relative)"]
+    "Add one or more smooth cubic Bézier curve4 segments"
+    control2  [pair! "Second control point"]
     end-point [pair! "Endpoint coordinates"]
 ]
 curv-by: [
-    "Add one or more smooth cubic Bézier curve4 segments (all relative)"
-    control1 [pair! "Relative first control point"]
+    "Add one or more relative smooth cubic Bézier curve4 segments"
+    control2  [pair! "Relative second control point"]
     end-delta [pair! "Relative endpoint delta"]
 ]
 qcurve: [
@@ -71,10 +76,10 @@ qcurve-by: [
 ]
 qcurv: [
     "Add one or more smooth quadratic Bézier curve3 segments"
-    control [pair! "Control point (relative/reflected)"]
+    end-point [pair! "Endpoint coordinates"]
 ]
 qcurv-by: [
-    "Add one or more smooth quadratic Bézier curve3 segments (relative)"
+    "Add one or more relative smooth quadratic Bézier curve3 segments"
     end-delta [pair! "Relative endpoint delta"]
 ]
 hline: [

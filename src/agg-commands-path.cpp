@@ -17,6 +17,20 @@
 //  return NULL;
 //}
 
+static const AGG_KEYWORD kw_arc_flag[] = {
+    {W_AGG_ARG_SWEEP, 1},
+    {W_AGG_ARG_LARGE, 2},
+    {0, 0}
+};
+
+// The optional `sweep` and `large` keywords of an arc, in either order.
+static void arc_flags(REBSER *cmds, REBCNT &index, bool &sweep, bool &large) {
+    int flag, flags = 0;
+    while (agg_fetch_keyword(cmds, &index, kw_arc_flag, &flag)) flags |= flag;
+    sweep = (flags & 1) != 0;
+    large = (flags & 2) != 0;
+}
+
 REBCNT agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT index) {
     RXIARG arg[ARG_BUFFER_SIZE];
     REBCNT cmd, type;
@@ -81,10 +95,7 @@ REBCNT agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT in
             RESOLVE_ARG_NUMBER(0) /// X-axis radius
             RESOLVE_ARG_NUMBER(1) /// Y-axis radius
             RESOLVE_ARG_NUMBER(2) /// Ellipse rotation angle in degrees
-            sweepFlag = false;
-            largeFlag = false;
-            OPT_WORD_FLAG(sweepFlag, W_AGG_ARG_SWEEP);
-            OPT_WORD_FLAG(largeFlag, W_AGG_ARG_LARGE);
+            arc_flags(cmds, index, sweepFlag, largeFlag);
             path->arc_to(ARG_NUMBER(0), ARG_NUMBER(1), AS_RADIANS(ARG_NUMBER(2)), largeFlag, sweepFlag, ARG_PAIR(3));
             break;
 
@@ -95,10 +106,7 @@ REBCNT agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT in
             RESOLVE_ARG_NUMBER(0) /// X-axis radius
             RESOLVE_ARG_NUMBER(1) /// Y-axis radius
             RESOLVE_ARG_NUMBER(2) /// Ellipse rotation angle in degrees
-            sweepFlag = false;
-            largeFlag = false;
-            OPT_WORD_FLAG(sweepFlag, W_AGG_ARG_SWEEP);
-            OPT_WORD_FLAG(largeFlag, W_AGG_ARG_LARGE);
+            arc_flags(cmds, index, sweepFlag, largeFlag);
             path->arc_rel(ARG_NUMBER(0), ARG_NUMBER(1), AS_RADIANS(ARG_NUMBER(2)), largeFlag, sweepFlag, ARG_PAIR(3));
             break;
 

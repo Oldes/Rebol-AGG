@@ -866,6 +866,43 @@ grey: [pen off fill 128.128.128 box 0x0 4x4]
 ]
 
 ;;=============================================================================
+group "shape: path commands"
+;;=============================================================================
+
+stroke: func [path] [draw 16x16 compose/only [pen 0.0.0 fill off line-width 2 shape (path)]]
+--test-- "the arc's flags in any order" [
+	(stroke [move 2x8 arc 14x8 8 8 0 sweep large]) == (stroke [move 2x8 arc 14x8 8 8 0 large sweep])
+]
+--test-- "the arc's flags as lit-words" [
+	(stroke [move 2x8 arc 14x8 8 8 0 sweep large]) == (stroke [move 2x8 arc 14x8 8 8 0 'large 'sweep])
+]
+--test-- "the arc's flags change it" [
+	a: stroke [move 2x8 arc 14x8 8 8 0]
+	all [a <> stroke [move 2x8 arc 14x8 8 8 0 sweep]  a <> stroke [move 2x8 arc 14x8 8 8 0 large]]
+]
+--test-- "arc-by flags in any order" [
+	(stroke [move 2x8 arc-by 12x0 8 8 0 sweep large]) == (stroke [move 2x8 arc-by 12x0 8 8 0 large sweep])
+]
+;; NOTE: the spec had the smooth curves' arguments wrong.
+--test-- "curv: the second control point, then the end point" [
+	;; ends at 14x14; with the pairs swapped it would end at 14x2 and
+	;; never come near 14x13
+	t: px stroke [move 2x2 curv 14x2 14x14] 14 13
+	any [t/1 < 64  reform ["got" mold t]]
+]
+--test-- "curv-by: both relative" [
+	(stroke [move 2x2 curv 10x2 14x14]) == (stroke [move 2x2 curv-by 8x0 12x12])
+]
+--test-- "qcurv: the pair is the end point" [
+	;; the control point is the current one, so it is a straight line
+	t: px stroke [move 2x2 qcurv 14x14] 8 8
+	any [t/1 < 64  reform ["got" mold t]]
+]
+--test-- "qcurv-by: a relative end point" [
+	(stroke [move 2x2 qcurve 8x2 8x8 qcurv 14x14]) == (stroke [move 2x2 qcurve 8x2 8x8 qcurv-by 6x6])
+]
+
+;;=============================================================================
 group "draw: vector arguments"
 ;;=============================================================================
 

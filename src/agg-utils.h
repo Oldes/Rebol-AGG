@@ -143,6 +143,4 @@ REBOOL agg_fetch_keyword(REBSER *cmds, REBCNT *index, const AGG_KEYWORD *keys, i
 #define ARG_X(n) (arg[n].pair.x)
 #define ARG_Y(n) (arg[n].pair.y)
 
-#define OPT_WORD_FLAG(flag, name) if (agg_fetch_word(cmds, index, Agg_arg_words, &cmd) && cmd == name) { flag = TRUE; index++; }
-
 #endif //AGG_UTILS_H
