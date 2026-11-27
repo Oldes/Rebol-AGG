@@ -117,6 +117,11 @@ public:
     // might be something else, such as rgba32. This allows code based on 
     // 8-bit sRGB values to carry on working as before.
     typedef agg::srgba8       Color;
+    // The color type and the array of the gradient lookup tables. A ramp
+    // built directly in these is used as it is - unlike one of `Color`s,
+    // which would be converted to sRGB and back, losing levels.
+    typedef ColorType         GradientColor;
+    typedef GradientArray     GradientRamp;
     typedef agg::rect_i       Rect;
     typedef agg::rect_d       RectD;
     typedef agg::trans_affine Affine;
@@ -384,8 +389,8 @@ public:
     Color fillColor() const;
     Color lineColor() const;
 
-    void fillGradient(agg::pod_array<Agg2D::Color> ga);
-    void lineGradient(agg::pod_array<Agg2D::Color> ga);
+    void fillGradient(const GradientRamp& ga);
+    void lineGradient(const GradientRamp& ga);
 
     void fillGradientAdaptor(AdaptorType type);
     void lineGradientAdaptor(AdaptorType type);

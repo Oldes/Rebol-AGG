@@ -15,7 +15,7 @@
 #define GRADIENT_COLORS 1024 // number of entries in a gradient color ramp
 
 struct Stop {
-    agg::rgba8 color;
+    Agg2D::GradientColor color;
     double offset;
 };
 
@@ -25,7 +25,7 @@ static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_ind
     REBCNT  type;
     REBCNT& index = *p_index;
     std::vector<Stop> stops;
-    agg::rgba8 color1, color2;
+    Agg2D::GradientColor color1, color2;
     unsigned idx = index;
     unsigned size = array.size();
     unsigned start, end, len = 0;
@@ -77,11 +77,11 @@ static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_ind
 
     if (stops.size() < 2) {
         // In case that there is just one color, add a transparent one
-        st.color = Agg2D::Color(255,255,255,0);
+        st.color = agg::rgba8(255,255,255,0);
         st.offset = 1.0;
         stops.push_back(st);    
         // This code may be use to clear the array completely:
-        //while(idx < array.size()) array[idx++] = Agg2D::Color(255,255,255,0);
+        //while(idx < array.size()) array[idx++] = agg::rgba8(255,255,255,0);
     } else {
         // Sort stops according offsets.
         std::sort(stops.begin(), stops.end(), [](const Stop& a, const Stop& b) {
@@ -178,7 +178,7 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                     }
                     if (type == RXT_BLOCK) {
                         // tuple/number pairs to populate the color array
-                        agg::pod_array<Agg2D::Color> ga(GRADIENT_COLORS);
+                        Agg2D::GradientRamp ga(GRADIENT_COLORS);
                         REBCNT idx = ARG_INDEX(0);
                         if (fill_color_array_multistop(ga, ARG_SERIES(0), &idx)) {
                             gc->fillGradient(ga);
@@ -191,7 +191,7 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                     } else if (type == RXT_TUPLE) {
                         // For Red's compatibility colors directly in commands block
                         index--;
-                        agg::pod_array<Agg2D::Color> ga(GRADIENT_COLORS);
+                        Agg2D::GradientRamp ga(GRADIENT_COLORS);
                         if (fill_color_array_multistop(ga, cmds, &index)) {
                             gc->fillGradient(ga);
                             RESOLVE_ARG(0)
@@ -250,7 +250,7 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                     }
                     if (type == RXT_BLOCK) {
                         // tuple/number pairs to populate the color array
-                        agg::pod_array<Agg2D::Color> ga(GRADIENT_COLORS);
+                        Agg2D::GradientRamp ga(GRADIENT_COLORS);
                         REBCNT idx = ARG_INDEX(0);
                         if (fill_color_array_multistop(ga, ARG_SERIES(0), &idx)) {
                             gc->lineGradient(ga);
@@ -263,7 +263,7 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                     } else {
                         // For Red's compatibility colors directly in commands block
                         index--;
-                        agg::pod_array<Agg2D::Color> ga(GRADIENT_COLORS);
+                        Agg2D::GradientRamp ga(GRADIENT_COLORS);
                         if (fill_color_array_multistop(ga, cmds, &index)) {
                             gc->lineGradient(ga);
                         }

@@ -339,13 +339,24 @@ group "draw: gradients"
 	near?/within (px d 14 8) 0.0.255 2
 ]
 ;; NOTE: the ramp had only four entries, so a long gradient came out in four
-;; flat bands. (The threshold is not 256: the highlights lose some levels,
-;; see the round trip of the ramp through srgba8.)
+;; flat bands - and it was converted to sRGB and back on its way to the
+;; renderer, which merged some of the levels in the highlights.
 --test-- "a long gradient is smooth" [
 	d: draw 256x4 [pen off fill 'linear [0.0.0 255.255.255] 0x0 256x0 box 0x0 256x4]
 	seen: make map! []
 	repeat x 256 [seen/(px d x - 1 2): true]
-	any [128 < length? seen  reform ["only" length? seen "distinct colors"]]
+	any [250 < length? seen  reform ["only" length? seen "distinct colors"]]
+]
+--test-- "a gradient interpolates the stop values as given" [
+	;; the middle of black to white is the middle of 0..255, not a gamma value
+	d: draw 256x4 [pen off fill 'linear [0.0.0 255.255.255] 0x0 256x0 box 0x0 256x4]
+	near?/within (px d 128 2) 128.128.128 2
+]
+--test-- "a pen gradient is smooth too" [
+	d: draw 256x8 [fill off pen 'linear [0.0.0 255.255.255] 0x0 256x0 line-width 8 line 0x4 256x4]
+	seen: make map! []
+	repeat x 254 [seen/(px d x 4): true]
+	any [240 < length? seen  reform ["only" length? seen "distinct colors"]]
 ]
 --test-- "three stops run through the middle one" [
 	d: draw 32x16 [pen off fill 'linear [255.0.0 0.255.0 0.0.255] 0x0 32x0 box 0x0 32x16]

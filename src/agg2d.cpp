@@ -556,25 +556,15 @@ Agg2D::Color Agg2D::lineColor() const
 
 
 //------------------------------------------------------------------------
-void Agg2D::fillGradient(agg::pod_array<Agg2D::Color> ga)
+void Agg2D::fillGradient(const GradientRamp& ga)
 {
-    unsigned size = ga.size();
-    m_fillGradient.resize(size);
-    for (unsigned i = 0; i < size; i++)
-    {
-        m_fillGradient[i] = ga[i];
-    }
+    m_fillGradient = ga;
 }
 
 //------------------------------------------------------------------------
-void Agg2D::lineGradient(agg::pod_array<Agg2D::Color> ga)
+void Agg2D::lineGradient(const GradientRamp& ga)
 {
-    unsigned size = ga.size();
-    m_lineGradient.resize(size);
-    for (unsigned i = 0; i < size; i++)
-    {
-        m_lineGradient[i] = ga[i];
-    }
+    m_lineGradient = ga;
 }
 
 //------------------------------------------------------------------------
