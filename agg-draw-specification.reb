@@ -161,7 +161,7 @@ polygon: [
     "Draw closed polygon from sequence of points"
     coords [
         "Flexible coordinate input supporting multiple points"
-        pair! 3 + "Three or more individual pair coordinates"
+        pair! +   "Individual pair coordinates (fewer than 3 are only stroked)"
         vector!   "Vector of x/y coordinates (2 values per point)"
         block!    "Block of pair coordinates"
     ]
@@ -172,7 +172,7 @@ triangle: [
     coords [
         "Flexible triangle vertex input (groups of 3 points)"
         pair! 3 + "Sequential triplets: triangle(p0,p1,p2) repeated" 
-        vector!   "Flattened x1 y1 x2 y2 x2 y3 ... (6 values per triangle)"
+        vector!   "Flattened x1 y1 x2 y2 x3 y3 ... (6 values per triangle)"
         block!    "Block of 3-pair triplets"
     ]
 ]

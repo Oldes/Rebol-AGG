@@ -358,6 +358,25 @@ dot: func [size] [draw 16x16 compose [pen off fill 255.0.0 point-size (size) poi
 	all [red? px d 4 4  red? px d 12 12  white? px d 8 8]
 ]
 
+;; NOTE: the spec asked for three or more polygon points; fewer are taken
+;; too, and are only stroked, as there is nothing to fill.
+--test-- "a polygon of two points is stroked" [
+	d: draw 16x16 [pen 0.0.0 fill 255.0.0 line-width 2 polygon 2x8 14x8]
+	all [(px d 8 8) == 0.0.0  white? px d 8 4]
+]
+--test-- "polygon points as pairs, a block or a vector" [
+	a: draw 16x16 [pen off fill 255.0.0 polygon 2x2 14x2 8x14]
+	b: draw 16x16 [pen off fill 255.0.0 polygon [2x2 14x2 8x14]]
+	c: draw 16x16 [pen off fill 255.0.0 polygon #(float64! [2 2 14 2 8 14])]
+	all [a == b  a == c  red? px a 8 6]
+]
+--test-- "triangle vertices as pairs, a block or a vector" [
+	a: draw 16x16 [pen off fill 255.0.0 triangle 2x2 14x2 8x14]
+	b: draw 16x16 [pen off fill 255.0.0 triangle [2x2 14x2 8x14]]
+	c: draw 16x16 [pen off fill 255.0.0 triangle #(float64! [2 2 14 2 8 14])]
+	all [a == b  a == c  red? px a 8 6]
+]
+
 ;;=============================================================================
 group "draw: colors"
 ;;=============================================================================
