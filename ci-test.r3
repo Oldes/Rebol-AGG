@@ -295,6 +295,67 @@ group "draw: colors"
 ]
 
 ;;=============================================================================
+group "draw: fill-all"
+;;=============================================================================
+
+;; NOTE: fill-all used to draw a stroked rectangle and then fill the lower
+;; right triangle once more, so the pen drew a border and a translucent fill
+;; was blended twice in that triangle.
+--test-- "fill-all fills the whole image" [
+	d: draw 8x8 [fill 255.0.0 fill-all]
+	all [
+		(px d 0 0) == 255.0.0
+		(px d 7 0) == 255.0.0
+		(px d 0 7) == 255.0.0
+		(px d 7 7) == 255.0.0
+	]
+]
+--test-- "fill-all does not stroke" [
+	d: draw 8x8 [pen 0.0.0 line-width 4 fill 255.0.0 fill-all]
+	all [
+		is? (px d 0 0) 255.0.0
+		is? (px d 4 0) 255.0.0
+	]
+]
+--test-- "a translucent fill-all is the same everywhere" [
+	d: draw 8x8 [fill 255.0.0.128 fill-all]
+	all [
+		(px d 1 6) == (px d 6 1)
+		(px d 6 6) == (px d 1 1)
+		near?/within (px d 4 4) 255.127.127 2
+	]
+]
+--test-- "fill-all with alpha is the same everywhere" [
+	d: draw 8x8 [alpha 50% fill 255.0.0 fill-all]
+	all [
+		(px d 1 6) == (px d 6 1)
+		(px d 6 6) == (px d 1 1)
+	]
+]
+--test-- "fill-all ignores the matrix" [
+	d: draw 8x8 [translate 4x4 scale 0.5 fill 255.0.0 fill-all]
+	all [(px d 0 0) == 255.0.0  (px d 7 7) == 255.0.0]
+]
+--test-- "fill-all keeps the matrix for what follows" [
+	d: draw 8x8 [translate 4x4 fill 255.0.0 fill-all pen off fill 0.255.0 box 0x0 2x2]
+	all [(px d 5 5) == 0.255.0  (px d 1 1) == 255.0.0]
+]
+--test-- "fill-all is clipped" [
+	d: draw 8x8 [clip 0x0 4x4 fill 255.0.0 fill-all]
+	all [(px d 1 1) == 255.0.0  (px d 6 6) == 255.255.255]
+]
+--test-- "fill-all with an image fill" [
+	d: draw 8x8 [fill src fill-all]
+	all [(px d 0 0) == 0.255.0  (px d 3 3) == 0.255.0]
+]
+--test-- "fill-all with a gradient" [
+	d: draw 16x16 [fill 'linear [255.0.0 0.0.255] 0x0 16x0 fill-all]
+	l: px d 1 2
+	r: px d 14 13
+	any [all [l/1 > l/3  r/3 > r/1]  reform ["left" mold l "right" mold r]]
+]
+
+;;=============================================================================
 group "draw: gradients"
 ;;=============================================================================
 

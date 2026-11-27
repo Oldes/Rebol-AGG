@@ -286,13 +286,16 @@ void Agg2D::clearAll(unsigned r, unsigned g, unsigned b, unsigned a)
 // Fill all with current fill style
 void Agg2D::fillAll()
 {
+    // One filled rectangle over the whole area, in device coordinates. Only
+    // the fill is drawn (no stroke), and only once - so a translucent fill is
+    // blended the same everywhere.
     Agg2D::Transformations saved;
     saved = transformations();  // Store current matrix.
     resetTransformations();
-    rectangle(0, 0, m_renBase.width(), m_renBase.height());
     double w = m_renBase.width();
     double h = m_renBase.height();
     m_path.remove_all();
+    m_path.move_to(0, 0);
     m_path.line_to(w, 0);
     m_path.line_to(w, h);
     m_path.line_to(0, h);
