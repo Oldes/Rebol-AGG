@@ -305,11 +305,8 @@ clear-all: [
     "Clear entire surface to transparent black"
 ]
 clear-clip: [
-    "Clear clipping region with optional fill color"
-    color [
-        tuple!  "RGBA background color to fill before clearing"
-        unset!  "Clear to transparent without fill (full surface)"
-    ]
+    "Replace the pixels of the clip area with a color, without blending"
+    color [tuple! "RGBA color (default transparent)" optional]
 ]
 
 ;- Scoping ---------------------------------------------------------------------

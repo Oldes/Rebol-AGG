@@ -1210,6 +1210,22 @@ raw: func ["Returns a pixel as stored" img [image!] x [integer!] y [integer!]][
 	d: draw 8x8 [clear-all fill off pen 0.0.255.128 line-width 8 line 0x4 8x4]
 	near?/within (raw d 4 4) 0.0.128.128 1
 ]
+;; NOTE: the spec said clear-clip without a color clears the full surface.
+;; Both forms replace the pixels of the clip area only - nothing is blended.
+red-bg: [pen off fill 255.0.0 fill-all clip 0x0 4x4]
+--test-- "clear-clip clears only the clip area" [
+	d: draw 8x8 compose [(red-bg) clear-clip]
+	all [0 == pa d 1 1  (raw d 6 6) == 255.0.0.255]
+]
+--test-- "clear-clip with a color replaces the clip area with it" [
+	d: draw 8x8 compose [(red-bg) clear-clip 0.0.255.128]
+	all [near?/within (raw d 1 1) 0.0.128.128 1  (raw d 6 6) == 255.0.0.255]
+]
+--test-- "clear-clip and the matrix" [
+	;; the clip area is in device coordinates
+	d: draw 8x8 compose [(red-bg) translate 4x4 clear-clip]
+	all [0 == pa d 1 1  255 == pa d 6 6]
+]
 --test-- "alpha gives a premultiplied pixel" [
 	d: draw 4x4 [clear-all alpha 50% pen off fill 0.255.0 box 0x0 4x4]
 	t: raw d 2 2

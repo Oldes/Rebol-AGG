@@ -366,9 +366,9 @@ Clears entire surface to transparent black.
 
 ### `clear-clip`
 
-Clears clip region (optional fill color).
+Replaces the pixels of the clip area with a color, without blending.
 
-**Parameters:** `tuple!` color or `unset!` (transparent)
+**Parameters:** optional `tuple!` color (default transparent)
 
 ## Scoping
 
