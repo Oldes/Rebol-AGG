@@ -746,6 +746,48 @@ group "draw: gradients"
 ]
 
 ;;=============================================================================
+group "draw: fill and pen"
+;;=============================================================================
+
+--test-- "fill-pen is fill" [
+	(draw 8x8 [pen off fill-pen 255.0.0 box 0x0 8x8]) == (draw 8x8 [pen off fill 255.0.0 box 0x0 8x8])
+]
+--test-- "line-color is pen" [
+	(draw 8x8 [fill off line-color 255.0.0 line-width 4 line 0x4 8x4])
+	== (draw 8x8 [fill off pen 255.0.0 line-width 4 line 0x4 8x4])
+]
+--test-- "fill none does not fill" [is? (px draw 8x8 [pen off fill none box 0x0 8x8] 4 4) 255.255.255]
+--test-- "pen none does not stroke" [
+	is? (px draw 8x8 [fill off pen none line-width 4 line 0x4 8x4] 4 4) 255.255.255
+]
+--test-- "pen does not take an image" [
+	;; skipped, so the pen stays red
+	t: make image! 2x2
+	is? (px draw 8x8 [fill off pen 255.0.0 pen t line-width 4 line 0x4 8x4] 4 4) 255.0.0
+]
+--test-- "gradient colors inline are the same as in a block" [
+	(draw 16x4 [pen off fill linear 255.0.0 0.0.255 0x0 16x0 box 0x0 16x4])
+	== (draw 16x4 [pen off fill linear [255.0.0 0.0.255] 0x0 16x0 box 0x0 16x4])
+]
+--test-- "pen gradient colors inline are the same as in a block" [
+	(draw 16x8 [fill off pen linear 255.0.0 0.0.255 0x0 16x0 line-width 8 line 0x4 16x4])
+	== (draw 16x8 [fill off pen linear [255.0.0 0.0.255] 0x0 16x0 line-width 8 line 0x4 16x4])
+]
+--test-- "gradient colors with offsets" [
+	;; blue from the middle on
+	d: draw 16x4 [pen off fill linear [255.0.0 0 0.0.255 0.5] 0x0 16x0 box 0x0 16x4]
+	all [(px d 10 2) == 0.0.255  (px d 14 2) == 0.0.255  (px d 4 2) <> 0.0.255]
+]
+--test-- "inline gradient colors with offsets" [
+	(draw 16x4 [pen off fill linear 255.0.0 0 0.0.255 0.5 0x0 16x0 box 0x0 16x4])
+	== (draw 16x4 [pen off fill linear [255.0.0 0 0.0.255 0.5] 0x0 16x0 box 0x0 16x4])
+]
+--test-- "a conic pen gradient" [
+	d: draw 16x16 [fill off pen conic [255.0.0 0.0.255] 8x8 line-width 4 box 2x2 14x14]
+	(px d 3 8) <> (px d 13 8)
+]
+
+;;=============================================================================
 group "draw: keyword arguments"
 ;;=============================================================================
 

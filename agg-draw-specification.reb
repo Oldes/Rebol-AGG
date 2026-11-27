@@ -11,26 +11,47 @@ Rebol [
 
 ;- State Attributes (setup before drawing) -------------------------------------
 fill:
-fill-pen:
-fill-color: [
-    "Set fill color or toggle for subsequent path rendering"
+fill-pen: [
+    "Set fill color, pattern or gradient, or toggle filling, for subsequent path rendering"
     color [
         tuple!  "RGBA color value"
         logic!  "true=enabled false=disabled"
+        none!   "Disabled"
+        image!  "Image pattern, with premultiplied alpha (see `premultiply`)"
         [
-            'linear "Linear gradient"
-            tuple! number! +
+            "Gradient"
+            type   ['linear 'radial 'conic "Gradient type"]
+            spread ['pad 'repeat 'reflect "Beyond the ends (default 'pad)" optional]
+            colors [
+                block!   "Evenly spaced [color1 color2 ...], or [color1 offset1 color2 offset2 ...] with offsets 0.0-1.0"
+                tuple! + "The same colors (and offsets) inline, without a block, like in Red"
+            ]
+            start  [pair!   "Start point ('linear), center ('radial, 'conic)"]
+            end    [pair!   "End point ('linear only)"]
+            radius [number! "Radius ('radial only)"]
         ]
-
     ]
 ]
 
 pen:
 line-color: [
-    "Set stroke color or toggle for subsequent path rendering"
+    "Set stroke color or gradient, or toggle stroking, for subsequent path rendering"
     color [
-        tuple!  "RGBA color value" 
+        tuple!  "RGBA color value"
         logic!  "true=enabled false=disabled"
+        none!   "Disabled"
+        [
+            "Gradient"
+            type   ['linear 'radial 'conic "Gradient type"]
+            spread ['pad 'repeat 'reflect "Beyond the ends (default 'pad)" optional]
+            colors [
+                block!   "Evenly spaced [color1 color2 ...], or [color1 offset1 color2 offset2 ...] with offsets 0.0-1.0"
+                tuple! + "The same colors (and offsets) inline, without a block, like in Red"
+            ]
+            start  [pair!   "Start point ('linear), center ('radial, 'conic)"]
+            end    [pair!   "End point ('linear only)"]
+            radius [number! "Radius ('radial only)"]
+        ]
     ]
 ]
 

@@ -41,7 +41,7 @@ The AGG Draw dialect provides comprehensive 2D vector graphics capabilities thro
 
 ## State Attributes
 
-### `fill` / `fill-pen` / `fill-color`
+### `fill` / `fill-pen`
 
 Sets fill color or toggles filling for subsequent path rendering. Supports solid colors and linear gradients.
 
