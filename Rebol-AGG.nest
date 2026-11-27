@@ -8,13 +8,20 @@ github: @agg
 ;github: coconut2015/agg-2.4
 
 
-version: 0.0.1
+version: 0.1.0 ;; clang allows only x.y.z version naming!
 
 compiler: clang
 arch:     x64
 optimize: 2
 
 ;define: USE_TRACES
+
+;- generate the extension header, command table and README ---------------------
+;; Produces %src/gen-agg.h and %src/gen-agg.c from the declarative
+;; specification, and refreshes the reference sections of %README.md from the
+;; same file. The args must be a block - the generator reads the spec path as
+;; `first system/script/args`.
+do %make-extension.r3 [%src/agg.reb --readme]
 
 ;- options common for all Rebol extensions ----------------------
 #if Windows? [
@@ -71,24 +78,39 @@ r3-extension: [
 	strip:  on
 
 	files: [
-		%src/agg2d.cpp
+		%src/agg.c
+		%src/gen-agg.c
 		%src/agg-utils.c
-		%src/agg-handles.cpp
+		%src/agg2d.cpp
 		%src/agg-commands-draw.cpp
 		%src/agg-commands-path.cpp
-		%src/agg-commands-test.cpp
-		%src/agg-commands-table.c
-		%src/agg-rebol-extension.c
+		;; A scratch pad for native experiments; enable it here and in the
+		;; `commands:` block of %src/agg.reb at the same time.
+		;%src/agg-commands-test.cpp
 	]
+	define: ENDIAN_LITTLE
+
+	;; The extension sources are built out of the Rebol tree, so the generated
+	;; header includes the amalgamated `rebol-extension.h`.
+	define: REB_EXT
 	#if macOS? [
 		lflags:  [-dynamiclib]
 		flag:    -mmacosx-version-min=10.9
 		compiler: clang
 	]
 	#if Posix? [
-		cflags: [-fPIC -pthread]
+		cflags: [-fPIC -pthread -fno-common]
 		libraries: [%pthread]
 		define: AGG2D_USE_FREETYPE
+
+		;; Export only RX_Init/RX_Quit/RX_Call/RX_Abi. Everything else stays
+		;; private to the library - AGG is compiled in statically, and its
+		;; names would otherwise land in the process' flat namespace, where
+		;; whichever object was loaded first wins for everyone.
+		;;
+		;; The four entry points opt back in on their own - `RXIEXT` carries
+		;; API_EXPORT (default visibility) - so only they stay visible.
+		flag: "-fvisibility=hidden"
 	]
 	#if Windows? [
 		upx: on
@@ -127,8 +149,6 @@ r3-extension: [
 		
 		library: %stdc++
 	]
-	;- generate main extension header --------------------------------
-	do %src/agg-rebol-extension.r3 
 ]
 
 agg-src: [

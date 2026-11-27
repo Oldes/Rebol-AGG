@@ -20,7 +20,8 @@ struct Stop {
 };
 
 template<class Array>
-int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_index) {
+static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_index) {
+    RXIARG  arg[2];
     REBCNT  type;
     REBCNT& index = *p_index;
     std::vector<Stop> stops;
@@ -117,7 +118,9 @@ int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_index) {
 
 
 
-void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
+static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
+    RXIARG arg[ARG_BUFFER_SIZE];
+    REBDEC doubles[DOUBLE_BUFFER_SIZE];
     REBCNT cmd_pos, cmd, type;
     Agg2D::ArcType   arc_type;
     Agg2D::LineJoin join_type;
@@ -130,7 +133,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
     //printf("index: %u, tail: %u\n", index, cmds->tail);
     while (index < cmds->tail) {
-        if (!fetch_word(cmds, index++, agg_cmd_words, &cmd)) {
+        if (!agg_fetch_word(cmds, index++, Agg_cmd_words, &cmd)) {
             trace("expected word as a command!");
             goto error;
         }
@@ -140,8 +143,8 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         debug_print("cmd index: %u cmd: %u\n", index, cmd);
         switch (cmd) {
         ///////////////////////////////////////////////////////////////////////////
-        case W_CMD_FILL:
-        case W_CMD_FILL_PEN:
+        case W_AGG_CMD_FILL:
+        case W_AGG_CMD_FILL_PEN:
             // Set fill color or toggle for subsequent path rendering
             RESOLVE_ARG(0) /// color
             if (type == RXT_TUPLE) {
@@ -157,15 +160,15 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 gc->fillImage(pixels, w, h, w * PixelFormat::pix_width);
             }
             else if (type == RXT_LIT_WORD) {
-                word = RL_FIND_WORD(agg_arg_words, arg[0].int32a);
-                if (word == W_ARG_LINEAR || word == W_ARG_RADIAL || word == W_ARG_CONIC) {
+                word = RL_FIND_WORD(Agg_arg_words, arg[0].int32a);
+                if (word == W_AGG_ARG_LINEAR || word == W_AGG_ARG_RADIAL || word == W_AGG_ARG_CONIC) {
                     RESOLVE_ARG(0)
                     if (type == RXT_LIT_WORD) {
                         Agg2D::AdaptorType spread;
-                        switch (RL_FIND_WORD(agg_arg_words, arg[0].int32a)) {
-                        case W_ARG_PAD:     spread = Agg2D::AdaptorPad;     break;
-                        case W_ARG_REPEAT:  spread = Agg2D::AdaptorRepeat;  break;
-                        case W_ARG_REFLECT: spread = Agg2D::AdaptorReflect; break;
+                        switch (RL_FIND_WORD(Agg_arg_words, arg[0].int32a)) {
+                        case W_AGG_ARG_PAD:     spread = Agg2D::AdaptorPad;     break;
+                        case W_AGG_ARG_REPEAT:  spread = Agg2D::AdaptorRepeat;  break;
+                        case W_AGG_ARG_REFLECT: spread = Agg2D::AdaptorReflect; break;
                         default: goto error;
                         }
                         gc->fillGradientAdaptor(spread);
@@ -198,16 +201,16 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                     if (type != RXT_PAIR) goto error;
                     // The rest depends on type of the gradient...
                     switch (word) {
-                    case W_ARG_LINEAR:
+                    case W_AGG_ARG_LINEAR:
                         RESOLVE_ARG_PAIR(1)  // ending point
                         //TODO: start/end could be optional like in Red
                         gc->fillGradient(Agg2D::RTGradientLinear, ARG_PAIR(0), ARG_PAIR(1));
                         break;
-                    case W_ARG_RADIAL:
+                    case W_AGG_ARG_RADIAL:
                         RESOLVE_ARG_NUMBER(1)  // radius
                         gc->fillGradient(Agg2D::RTGradientRadial,ARG_PAIR(0), ARG_NUMBER(1));
                         break;
-                    case W_ARG_CONIC:
+                    case W_AGG_ARG_CONIC:
                         gc->fillGradient(Agg2D::RTGradientConic,ARG_PAIR(0));
                         break;
                     }
@@ -220,8 +223,8 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Set stroke color or toggle for subsequent path rendering
-        case W_CMD_PEN:
-        case W_CMD_LINE_COLOR:
+        case W_AGG_CMD_PEN:
+        case W_AGG_CMD_LINE_COLOR:
             RESOLVE_ARG(0) /// color
             if (type == RXT_TUPLE) {
                 gc->lineColor(AS_RGBA(arg[0])); // RGBA color value   
@@ -230,15 +233,15 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 gc->lineColor(ARG_BOOL(0));     // true=enabled false=disabled
             }
             else if (type == RXT_LIT_WORD) {
-                word = RL_FIND_WORD(agg_arg_words, arg[0].int32a);
-                if (word == W_ARG_LINEAR || word == W_ARG_RADIAL || word == W_ARG_CONIC) {
+                word = RL_FIND_WORD(Agg_arg_words, arg[0].int32a);
+                if (word == W_AGG_ARG_LINEAR || word == W_AGG_ARG_RADIAL || word == W_AGG_ARG_CONIC) {
                     RESOLVE_ARG(0)
                     if (type == RXT_LIT_WORD) {
                         Agg2D::AdaptorType spread;
-                        switch (RL_FIND_WORD(agg_arg_words, arg[0].int32a)) {
-                        case W_ARG_PAD:     spread = Agg2D::AdaptorPad;     break;
-                        case W_ARG_REPEAT:  spread = Agg2D::AdaptorRepeat;  break;
-                        case W_ARG_REFLECT: spread = Agg2D::AdaptorReflect; break;
+                        switch (RL_FIND_WORD(Agg_arg_words, arg[0].int32a)) {
+                        case W_AGG_ARG_PAD:     spread = Agg2D::AdaptorPad;     break;
+                        case W_AGG_ARG_REPEAT:  spread = Agg2D::AdaptorRepeat;  break;
+                        case W_AGG_ARG_REFLECT: spread = Agg2D::AdaptorReflect; break;
                         default: goto error;
                         }
                         gc->lineGradientAdaptor(spread);
@@ -270,16 +273,16 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                     if (type != RXT_PAIR) goto error;
                     // The rest depends on type of the gradient...
                     switch (word) {
-                    case W_ARG_LINEAR:
+                    case W_AGG_ARG_LINEAR:
                         RESOLVE_ARG_PAIR(1)  // ending point
                         //TODO: start/end could be optional like in Red
                         gc->lineGradient(Agg2D::RTGradientLinear, ARG_PAIR(0), ARG_PAIR(1));
                         break;
-                    case W_ARG_RADIAL:
+                    case W_AGG_ARG_RADIAL:
                         RESOLVE_ARG_NUMBER(1)  // radius
                         gc->lineGradient(Agg2D::RTGradientRadial,ARG_PAIR(0), ARG_NUMBER(1));
                         break;
-                    case W_ARG_CONIC:
+                    case W_AGG_ARG_CONIC:
                         gc->lineGradient(Agg2D::RTGradientConic,ARG_PAIR(0));
                         break;
                     }
@@ -291,7 +294,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Set line width for subsequent path rendering
-        case W_CMD_LINE_WIDTH:
+        case W_AGG_CMD_LINE_WIDTH:
             RESOLVE_ARG(0)
             /// Line thickness in pixels/world units
             if (type == RXT_INTEGER) {
@@ -305,22 +308,22 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Set line join style for subsequent path rendering
-        case W_CMD_LINE_JOIN:
+        case W_AGG_CMD_LINE_JOIN:
 
-            if (fetch_word(cmds, index, agg_arg_words, &word)) {
-                if (word == W_ARG_MITER) {
+            if (agg_fetch_word(cmds, index, Agg_arg_words, &word)) {
+                if (word == W_AGG_ARG_MITER) {
                     join_type = Agg2D::JoinMiter;  // Sharp corners
                 }
-                else if (word == W_ARG_BEVEL) {
+                else if (word == W_AGG_ARG_BEVEL) {
                     join_type = Agg2D::JoinBevel;  // Bevel (cut-off corners)
                 }
-                else if (word == W_ARG_ROUND) {
+                else if (word == W_AGG_ARG_ROUND) {
                     join_type = Agg2D::JoinRound;  // Round corners
                 }
-                else if (word == W_ARG_MITER_ROUND) {
+                else if (word == W_AGG_ARG_MITER_ROUND) {
                     join_type = Agg2D::JoinMiterRound;  // Miter with rounded truncation
                 }
-                else if (word == W_ARG_MITER_REVERT) {
+                else if (word == W_AGG_ARG_MITER_REVERT) {
                     join_type = Agg2D::JoinMiterRevert;  // Miter with revert-to-bevel fallback
                 }
                 else goto error;
@@ -339,7 +342,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Set line cap style for path endpoints
-        case W_CMD_LINE_CAP:
+        case W_AGG_CMD_LINE_CAP:
             RESOLVE_ARG(0)
             /// Raw numeric cap enum value
             if (type == RXT_INTEGER) {
@@ -347,27 +350,27 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             }
             else if (type == RXT_WORD) {
                 REBCNT word = ARG_WORD(0);
-                if (word == W_ARG_BUTT) {
+                if (word == W_AGG_ARG_BUTT) {
                     // Flat end perpendicular to line direction
                     cap_type = Agg2D::CapButt;
                 }
-                else if (word == W_ARG_SQUARE) {
+                else if (word == W_AGG_ARG_SQUARE) {
                     // Square extension beyond endpoint
                     cap_type = Agg2D::CapSquare;
                 }
-                else if (word == W_ARG_ROUND) {
+                else if (word == W_AGG_ARG_ROUND) {
                     // Circular semicircle at endpoint
                     cap_type = Agg2D::CapRound;
                 }
-                else if (word == W_ARG_ROUND_IN) {
+                else if (word == W_AGG_ARG_ROUND_IN) {
                     // Inner circular semicircle
                     cap_type = Agg2D::CapRoundIn;
                 }
-                else if (word == W_ARG_TRIANGLE) {
+                else if (word == W_AGG_ARG_TRIANGLE) {
                     // Triangle pointing away from endpoint
                     cap_type = Agg2D::CapTriangle;
                 }
-                else if (word == W_ARG_TRIANGLE_IN) {
+                else if (word == W_AGG_ARG_TRIANGLE_IN) {
                     // Inner triangle
                     cap_type = Agg2D::CapTriangleIn;
                 }
@@ -382,7 +385,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Set master alpha for subsequent drawing operations
-        case W_CMD_ALPHA:
+        case W_AGG_CMD_ALPHA:
             RESOLVE_ARG(0)
             /// Alpha multiplier (0.0=transparent, 1.0=opaque)
             if (TYPE_IS_NUMBER) {
@@ -393,7 +396,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Set anti-aliasing gamma control
-        case W_CMD_ANTI_ALIAS:
+        case W_AGG_CMD_ANTI_ALIAS:
             RESOLVE_ARG(0)
             if (TYPE_IS_NUMBER) {
                 gc->antiAliasGamma(ARG_NUMBER(0));
@@ -406,50 +409,50 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Set point size for subsequent point drawing operations
-        case W_CMD_POINT_SIZE:
+        case W_AGG_CMD_POINT_SIZE:
             /// Point radius or Diameter/extent
             RESOLVE_NUMBER_OR_PAIR_ARG(0, 0);
             gc->pointSize(doubles[0], doubles[1]);
             break;
 
         ///////////////////////////////////////////////////////////////////////////
-        case W_CMD_ARROW:
+        case W_AGG_CMD_ARROW:
             /// Point radius or Diameter/extent
             RESOLVE_NUMBER_OR_PAIR_ARG(0, 0);
             gc->pointSize(doubles[0], doubles[1]);
             break;
 
         ///////////////////////////////////////////////////////////////////////////
-        case W_CMD_BLEND:
+        case W_AGG_CMD_BLEND:
             RESOLVE_ARG(0)
             if (type == RXT_LIT_WORD) {
                 REBCNT word = ARG_WORD(0);
                 Agg2D::BlendMode mode;
                 switch(word){
-                case W_ARG_CLEAR:            mode = Agg2D::BlendClear; break;
-                case W_ARG_SOURCE_COPY:      mode = Agg2D::BlendSrc; break;
-                case W_ARG_DESTINATION_COPY: mode = Agg2D::BlendDst; break;
-                case W_ARG_SOURCE_OVER:      mode = Agg2D::BlendSrcOver; break;
-                case W_ARG_DESTINATION_OVER: mode = Agg2D::BlendDstOver; break;
-                case W_ARG_SOURCE_IN:        mode = Agg2D::BlendSrcIn; break;
-                case W_ARG_DESTINATION_IN:   mode = Agg2D::BlendDstIn; break;
-                case W_ARG_SOURCE_OUT:       mode = Agg2D::BlendSrcOut; break;
-                case W_ARG_DESTINATION_OUT:  mode = Agg2D::BlendDstOut; break;
-                case W_ARG_SOURCE_ATOP:      mode = Agg2D::BlendSrcAtop; break;
-                case W_ARG_DESTINATION_ATOP: mode = Agg2D::BlendDstAtop; break;
-                case W_ARG_XOR:              mode = Agg2D::BlendXor; break;
-                case W_ARG_ADD:              mode = Agg2D::BlendAdd; break;
-                case W_ARG_MULTIPLY:         mode = Agg2D::BlendMultiply; break;
-                case W_ARG_SCREEN:           mode = Agg2D::BlendScreen; break;
-                case W_ARG_OVERLAY:          mode = Agg2D::BlendOverlay; break;
-                case W_ARG_DARKEN:           mode = Agg2D::BlendDarken; break;
-                case W_ARG_LIGHTEN:          mode = Agg2D::BlendLighten; break;
-                case W_ARG_COLOR_DODGE:      mode = Agg2D::BlendColorDodge; break;
-                case W_ARG_COLOR_BURN:       mode = Agg2D::BlendColorBurn; break;
-                case W_ARG_HARD_LIGHT:       mode = Agg2D::BlendHardLight; break;
-                case W_ARG_SOFT_LIGHT:       mode = Agg2D::BlendSoftLight; break;
-                case W_ARG_DIFFERENCE:       mode = Agg2D::BlendDifference; break;
-                case W_ARG_EXCLUSION:        mode = Agg2D::BlendExclusion; break;
+                case W_AGG_ARG_CLEAR:            mode = Agg2D::BlendClear; break;
+                case W_AGG_ARG_SOURCE_COPY:      mode = Agg2D::BlendSrc; break;
+                case W_AGG_ARG_DESTINATION_COPY: mode = Agg2D::BlendDst; break;
+                case W_AGG_ARG_SOURCE_OVER:      mode = Agg2D::BlendSrcOver; break;
+                case W_AGG_ARG_DESTINATION_OVER: mode = Agg2D::BlendDstOver; break;
+                case W_AGG_ARG_SOURCE_IN:        mode = Agg2D::BlendSrcIn; break;
+                case W_AGG_ARG_DESTINATION_IN:   mode = Agg2D::BlendDstIn; break;
+                case W_AGG_ARG_SOURCE_OUT:       mode = Agg2D::BlendSrcOut; break;
+                case W_AGG_ARG_DESTINATION_OUT:  mode = Agg2D::BlendDstOut; break;
+                case W_AGG_ARG_SOURCE_ATOP:      mode = Agg2D::BlendSrcAtop; break;
+                case W_AGG_ARG_DESTINATION_ATOP: mode = Agg2D::BlendDstAtop; break;
+                case W_AGG_ARG_XOR:              mode = Agg2D::BlendXor; break;
+                case W_AGG_ARG_ADD:              mode = Agg2D::BlendAdd; break;
+                case W_AGG_ARG_MULTIPLY:         mode = Agg2D::BlendMultiply; break;
+                case W_AGG_ARG_SCREEN:           mode = Agg2D::BlendScreen; break;
+                case W_AGG_ARG_OVERLAY:          mode = Agg2D::BlendOverlay; break;
+                case W_AGG_ARG_DARKEN:           mode = Agg2D::BlendDarken; break;
+                case W_AGG_ARG_LIGHTEN:          mode = Agg2D::BlendLighten; break;
+                case W_AGG_ARG_COLOR_DODGE:      mode = Agg2D::BlendColorDodge; break;
+                case W_AGG_ARG_COLOR_BURN:       mode = Agg2D::BlendColorBurn; break;
+                case W_AGG_ARG_HARD_LIGHT:       mode = Agg2D::BlendHardLight; break;
+                case W_AGG_ARG_SOFT_LIGHT:       mode = Agg2D::BlendSoftLight; break;
+                case W_AGG_ARG_DIFFERENCE:       mode = Agg2D::BlendDifference; break;
+                case W_AGG_ARG_EXCLUSION:        mode = Agg2D::BlendExclusion; break;
                 default: goto error;
                 }
                 gc->blendMode(mode);
@@ -459,10 +462,10 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Draw open polyline from sequence of points (stroke only)
-        case W_CMD_LINE:
+        case W_AGG_CMD_LINE:
         ///////////////////////////////////////////////////////////////////////////
         /// Draw closed polygon from sequence of points
-        case W_CMD_POLYGON:    
+        case W_AGG_CMD_POLYGON:    
             /// Flexible coordinate input supporting multiple points
             gc->resetPath();
             RESOLVE_ARG(0)
@@ -478,7 +481,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             /// Vector of pair coordinates
             else if (RXT_VECTOR == type) {
                 ser = (REBSER*)arg[0].series;
-                if (VECT_TYPE(ser) != VTSF64) goto error; // only double values are allowed
+                if (RXI_VECTOR_TYPE(arg[0].vector.info) != VTSF64) goto error; // only double values are allowed
                 idx = arg[0].index;
                 num = (ser->tail - idx)  >> 1;   // 2 values per point
                 REBDEC* data = (REBDEC*)ser->data + idx; // the value may not be at head
@@ -503,7 +506,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 }
             }
             else goto error;
-            if (cmd == W_CMD_LINE) {
+            if (cmd == W_AGG_CMD_LINE) {
                 gc->drawPath(Agg2D::StrokeFlag);
             }
             else {
@@ -514,7 +517,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Draw cubic Bézier spline (moveTo + cubicCurveTo segments)
-        case W_CMD_CUBIC:
+        case W_AGG_CMD_CUBIC:
             gc->resetPath();
             RESOLVE_ARG(0)
             /// Initial position (moveTo)
@@ -533,7 +536,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Draw rectangle with optional rounded corners
-        case W_CMD_BOX:
+        case W_AGG_CMD_BOX:
             RESOLVE_ARG(0) /// Top-left corner
             if (type != RXT_PAIR) goto error;
             RESOLVE_ARG(1) /// Bottom-right corner
@@ -556,8 +559,8 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Draw rectangle with optional rounded corners
-        case W_CMD_RECT:
-        case W_CMD_RECTANGLE:
+        case W_AGG_CMD_RECT:
+        case W_AGG_CMD_RECTANGLE:
             RESOLVE_ARG(0) /// Top-left corner
             if (type != RXT_PAIR) goto error;
             RESOLVE_ARG(1) /// Width-height
@@ -582,7 +585,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Draw ellipse/circle with optional elliptical radius
-        case W_CMD_CIRCLE:
+        case W_AGG_CMD_CIRCLE:
             RESOLVE_ARG(0) /// Ellipse center (x,y)
             if (type != RXT_PAIR) goto error;
             RESOLVE_ARG(1) /// Horizontal radius
@@ -599,7 +602,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Draw ellipse defined by top-left corner and size
-        case W_CMD_ELLIPSE:
+        case W_AGG_CMD_ELLIPSE:
             RESOLVE_ARG(0) /// Top-left bounding box corner
             if (type != RXT_PAIR) goto error;
             RESOLVE_ARG(1) /// Width/height of ellipse bounding box
@@ -612,7 +615,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Draw one or more triangles from vertex coordinates
-        case W_CMD_TRIANGLE:
+        case W_AGG_CMD_TRIANGLE:
             /// Flexible triangle vertex input (groups of 3 points)
             RESOLVE_ARG(0)
             /// Sequential triplets: triangle(p0,p1,p2) repeated
@@ -626,7 +629,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             /// Flattened x1 y1 x2 y2 x2 y3 ... (6 values per triangle)
             else if (type == RXT_VECTOR) {
                 ser = (REBSER*)arg[0].series;
-                if (VECT_TYPE(ser) != VTSF64) goto error; // only double values are allowed
+                if (RXI_VECTOR_TYPE(arg[0].vector.info) != VTSF64) goto error; // only double values are allowed
                 idx = arg[0].index;
                 num = (REBCNT)floor((REBDEC)(ser->tail - idx) / 6); // 6 values per triangle (3 points)
                 REBDEC* data = (REBDEC*)ser->data + idx;
@@ -650,7 +653,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Draw elliptical arc (pie/chord capable)
-        case W_CMD_ARC:
+        case W_AGG_CMD_ARC:
             puts("arc");
             RESOLVE_ARG(0) /// Center point of the ellipse
             if (type != RXT_PAIR) goto error;
@@ -661,21 +664,21 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             RESOLVE_ARG(3) /// Sweep angle in degrees
             if (!TYPE_IS_NUMBER) goto error;
             arc_type = Agg2D::ArcOpen; /// Open arc (no fill closure)
-            if (fetch_word(cmds, index, agg_arg_words, &cmd)) {
-                if (cmd == W_ARG_PIE) {
+            if (agg_fetch_word(cmds, index, Agg_arg_words, &cmd)) {
+                if (cmd == W_AGG_ARG_PIE) {
                     arc_type = Agg2D::ArcPie;   /// Pie slice (radial lines to center)
                 }
-                else if (cmd == W_ARG_CHORD) {
+                else if (cmd == W_AGG_ARG_CHORD) {
                     arc_type = Agg2D::ArcChord; /// Chord (connects arc ends)
                 }
-                else if (cmd != W_ARG_OPEN) goto error;
+                else if (cmd != W_AGG_ARG_OPEN) goto error;
                 index++;
             }
             gc->arc(ARG_PAIR(0), ARG_PAIR(1), AS_RADIANS(ARG_NUMBER(2)), AS_RADIANS(ARG_NUMBER(3)), arc_type);
             break;     
 
 /*
-        case W_CMD_ARC:
+        case W_AGG_CMD_ARC:
             RESOLVE_ARG_PAIR_DOUBLES(0, 0);  // center (cx, cy) -> doubles[0,1]
             RESOLVE_ARG_PAIR_DOUBLES(1, 2);  // radius (rx, ry) -> doubles[2,3]
             RESOLVE_NUMBER_ARG(2, 4); // begin angle -> doubles[4]
@@ -687,10 +690,10 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             // arc, pie, or chord?
             arc_type = Agg2D::ArcOpen;
             //type = RL_GET_VALUE(cmds, index, &arg[4]);
-            if (fetch_word(cmds, index, agg_arg_words, &cmd) && 
-                cmd >= W_ARG_PIE && cmd <= W_ARG_CHORD) {
+            if (agg_fetch_word(cmds, index, Agg_arg_words, &cmd) && 
+                cmd >= W_AGG_ARG_PIE && cmd <= W_AGG_ARG_CHORD) {
                 index++;
-                arc_type = (cmd == W_ARG_CHORD) ? Agg2D::ArcChord : Agg2D::ArcPie;
+                arc_type = (cmd == W_AGG_ARG_CHORD) ? Agg2D::ArcChord : Agg2D::ArcPie;
             }
             gc->arc(ARG_PAIR(0), ARG_PAIR(1), doubles[4], doubles[5], arc_type);
             break;
@@ -700,7 +703,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         ///////////////////////////////////////////////////////////////////////////
         /// Draw one or more points at specified coordinates
         /// Point size set by preceding point-size command
-        case W_CMD_POINT:
+        case W_AGG_CMD_POINT:
             /// Flexible coordinate input supporting multiple points
             RESOLVE_ARG(0)
             /// One or more individual pair coordinates
@@ -713,7 +716,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             /// Vector of x/y coordinates (2 values per point)
             else if (type == RXT_VECTOR) {
                 ser = (REBSER*)arg[0].series;
-                if (VECT_TYPE(ser) != VTSF64) goto error; // only double values are allowed
+                if (RXI_VECTOR_TYPE(arg[0].vector.info) != VTSF64) goto error; // only double values are allowed
                 idx  = arg[0].index;
                 num  = (ser->tail - idx) >> 1;   // 2 values per point
                 REBDEC* data = (REBDEC*)ser->data + idx; // the value may not be at head
@@ -739,14 +742,14 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Translate coordinate system by offset vector
-        case W_CMD_TRANSLATE:
+        case W_AGG_CMD_TRANSLATE:
             RESOLVE_ARG_PAIR(0)  /// Translation vector (dx, dy)
             gc->pre_translate(ARG_PAIR(0));
             break;
 
         ///////////////////////////////////////////////////////////////////////////
         /// Scale coordinate system
-        case W_CMD_SCALE:
+        case W_AGG_CMD_SCALE:
             RESOLVE_ARG(0)
             /// Uniform scaling (sx=sy)
             if (TYPE_IS_NUMBER) {
@@ -761,7 +764,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Apply skew/shear transformation
-        case W_CMD_SKEW:
+        case W_AGG_CMD_SKEW:
             RESOLVE_NUMBER_OR_PAIR_ARG(0, 0); /// Skew angles sx,sy in degrees
             RESOLVE_ARG_PAIR_DOUBLES_OPTIONAL(1, 2);
             if (type == RXT_PAIR) {
@@ -776,7 +779,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Apply rotation transformation
-        case W_CMD_ROTATE:
+        case W_AGG_CMD_ROTATE:
             RESOLVE_NUMBER_ARG(0, 0); /// Rotation angle in degrees
             TO_RADIANS(doubles[0]);   /// converted to radians
             RESOLVE_ARG_PAIR_DOUBLES_OPTIONAL(1, 1);
@@ -794,7 +797,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Apply affine transformation relative to optional center
-        case W_CMD_TRANSFORM:
+        case W_AGG_CMD_TRANSFORM:
             RESOLVE_ARG(0); // optional rotation/scale pivot point
             if (type == RXT_PAIR) {
                 cx = ARG_PAIR_X(0);
@@ -815,13 +818,13 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Set full 2D affine transformation matrix
-        case W_CMD_MATRIX:
+        case W_AGG_CMD_MATRIX:
             RESOLVE_ARG(0);
             if (type == RXT_VECTOR) {
                 ser = (REBSER*)arg[0].series;
                 idx = arg[0].index;
                 // Validate that vecor has at least 6 double values.
-                if (VECT_TYPE(ser) != VTSF64 || (ser->tail - idx) < 6) goto error;
+                if (RXI_VECTOR_TYPE(arg[0].vector.info) != VTSF64 || (ser->tail - idx) < 6) goto error;
                 double* data = (double*)ser->data + idx;
                 std::copy(data, data + 6, tr.affineMatrix);
             }
@@ -841,19 +844,19 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Reset transformation matrix to identity
-        case W_CMD_RESET_MATRIX:
+        case W_AGG_CMD_RESET_MATRIX:
             gc->resetTransformations();
             break;
 
         ///////////////////////////////////////////////////////////////////////////
         /// Invert current transformation matrix
-        case W_CMD_INVERT_MATRIX:
+        case W_AGG_CMD_INVERT_MATRIX:
             gc->invertTransformations();
             break;
 
         ///////////////////////////////////////////////////////////////////////////
         /// Set rectangular clipping region
-        case W_CMD_CLIP:
+        case W_AGG_CMD_CLIP:
             RESOLVE_ARG_PAIR(0); /// Top-left clip corner
             RESOLVE_ARG_PAIR(1); /// Bottom-right clip corner
             gc->clipBox(ARG_PAIR(0), ARG_PAIR(1));
@@ -861,17 +864,17 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Clear entire surface to transparent black
-        case W_CMD_CLEAR_ALL:
+        case W_AGG_CMD_CLEAR_ALL:
             gc->clearAll(0,0,0,0);
             break;
 
-        case W_CMD_FILL_ALL:
+        case W_AGG_CMD_FILL_ALL:
             gc->fillAll();
             break;
 
         ///////////////////////////////////////////////////////////////////////////
         /// Clear clipping region with optional fill color
-        case W_CMD_CLEAR_CLIP:
+        case W_AGG_CMD_CLEAR_CLIP:
             RESOLVE_ARG(0)
             /// RGBA background color to fill before clearing
             if (type == RXT_TUPLE) {
@@ -886,7 +889,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Push state, execute block, then pop state (scoping group)
-        case W_CMD_PUSH:
+        case W_AGG_CMD_PUSH:
             RESOLVE_ARG(0)
             /// Drawing commands executed in isolated state
             if (type == RXT_BLOCK) {
@@ -899,7 +902,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Load font from file path or string
-        case W_CMD_FONT:
+        case W_AGG_CMD_FONT:
             RESOLVE_ARG(0)
             /// TODO: treat file and string input differently!
             if (type == RXT_FILE || type == RXT_STRING) {
@@ -911,7 +914,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Draw text at position with optional height
-        case W_CMD_TEXT:
+        case W_AGG_CMD_TEXT:
             RESOLVE_ARG_PAIR(0) /// X/Y coordinates
             RESOLVE_ARG(1)      /// Font height in pixels
             if (TYPE_IS_NUMBER) {
@@ -927,7 +930,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Define shape path from block of commands
-        case W_CMD_SHAPE:
+        case W_AGG_CMD_SHAPE:
             RESOLVE_ARG(0)
             /// Path commands: move line curve close etc.
             if (type == RXT_BLOCK) {
@@ -941,7 +944,7 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
         ///////////////////////////////////////////////////////////////////////////
         /// Blit image at position or scaled to destination rect
-        case W_CMD_IMAGE:
+        case W_AGG_CMD_IMAGE:
             RESOLVE_ARG(0);
             if (type == RXT_IMAGE) {
                 
@@ -993,14 +996,14 @@ void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         index = cmd_pos;
         // find next valid command name
         while (index < cmds->tail) {
-            if (fetch_word(cmds, index++, agg_cmd_words, &cmd)) {
+            if (agg_fetch_word(cmds, index++, Agg_cmd_words, &cmd)) {
                 goto process_cmd;
             }
         }
     } // while end
 }
 
-int cmd_draw(RXIFRM *frm, void *reb_ctx) {
+COMMAND cmd_agg_draw(RXIFRM *frm, void *reb_ctx) {
     REBXYF size;
     REBINT w, h;
     REBSER *reb_img = 0;
@@ -1028,7 +1031,7 @@ int cmd_draw(RXIFRM *frm, void *reb_ctx) {
     gc.attach(SERIES_DATA(reb_img), w, h, w * pixelSize);
     gc.flipText(true);
 
-    process_draw(&gc, RXA_SERIES(frm, 2), RXA_INDEX(frm, 2));
+    process_draw(&gc, (REBSER*)RXA_SERIES(frm, 2), RXA_INDEX(frm, 2));
 
     return RXR_VALUE;
-}
+}

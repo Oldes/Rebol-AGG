@@ -1,0 +1,215 @@
+REBOL [
+	Title:   "Rebol AGG Extension"
+	Name:    agg
+	Version: 0.1.0
+	Needs:   3.22.5
+	Author:  @Oldes
+	License: MIT
+	Url:     https://github.com/Oldes/Rebol-AGG
+	Options: [delay]
+	Purpose: {
+		2D vector graphics using the AGG (Anti-Grain Geometry) library -
+		a `draw` dialect writing directly into Rebol images.
+
+		Data only - never evaluated. The C header (gen-agg.h) and the
+		command table (gen-agg.c) are generated from this file by
+		make-extension.r3, which also refreshes the reference sections of
+		%README.md.
+	}
+]
+
+;; ---------------------------------------------------------------------------
+;; Banner put on top of the generated files.
+logo: {//   ____  __   __        ______        __
+//  / __ \/ /__/ /__ ___ /_  __/__ ____/ /
+// / /_/ / / _  / -_|_-<_ / / / -_) __/ _ \
+// \____/_/\_,_/\__/___(@)_/  \__/\__/_// /
+//  ~~~ oldes.huhuman at gmail.com ~~~ /_/
+//
+// Project: Rebol/AGG extension
+// SPDX-License-Identifier: MIT
+// =============================================================================
+// NOTE: auto-generated file, do not modify!}
+
+;; ---------------------------------------------------------------------------
+;; C-side configuration
+;;
+;; The generated header is included from C++ sources too (wrapped in
+;; `extern "C"` by agg-commands.h), so nothing C++ specific may go here.
+c-header: {
+#include <math.h>   // floor() - used by ROUND_TO_INT
+#include <stdio.h>
+}
+
+;; ---------------------------------------------------------------------------
+;; Words resolved at init time through RL_MAP_WORDS.
+;;
+;; `cmd` holds the words of the `draw` and `shape` dialects, `arg` the words
+;; used as their arguments. Unlike in Blend2D, the generated W_AGG_ARG_*
+;; values are only compared in `switch` statements - never used as offsets
+;; into AGG's enumerations - so the order is not significant. A word may be
+;; listed only ONCE per list (each becomes an enum value).
+words: [
+	cmd: [
+		move
+		line
+		curve
+		curv
+		cubic
+		quad
+		hline
+		vline
+		qcurve
+		qcurv
+		arc
+		;- relative variants
+		move-by
+		line-by
+		curve-by
+		curv-by
+		cubic-by
+		quad-by
+		hline-by
+		vline-by
+		qcurve-by
+		qcurv-by
+		arc-by
+
+		polygon
+		shape
+		box
+		rect
+		rectangle
+		circle
+		ellipse
+
+		image
+		text
+		fill-all ; fills all context area
+		clear
+		clear-all
+		clear-clip
+		point
+		point-size
+		triangle
+
+		pen
+		fill
+		line-width
+		line-color
+		line-cap
+		line-join
+		alpha
+		blend     ; blend-mode?
+		composite ; composite-mode?
+		anti-alias
+		arrow
+
+		matrix
+		reset-matrix
+		invert-matrix
+		rotate
+		scale
+		skew
+		translate
+		transform
+		close
+
+		clip
+
+		font
+
+		push
+		;- aliases (for compatibility)
+		fill-pen ; alias for `fill`
+	]
+	arg: [
+		;- pattern/gradient modes
+		pad
+		tile
+		flip
+		tile-y
+		flip-y
+		tile-x
+		tile-x-flip-y
+		flip-x
+		flip-x-tile-y
+		;- gradient types:
+		linear
+		radial
+		conic
+
+		repeat
+		reflect
+		;- blend modes:
+		source-over
+		source-copy
+		source-in
+		source-out
+		source-atop
+		destination-over
+		destination-copy
+		destination-in
+		destination-out
+		destination-atop
+		xor
+		clear
+		plus
+		minus
+		modulate
+		multiply
+		screen
+		overlay
+		darken
+		lighten
+		color-dodge
+		color-burn
+		linear-burn
+		linear-light
+		pin-light
+		hard-light
+		soft-light
+		difference
+		exclusion
+		add
+		;- line-join:
+		miter        ; Sharp corners
+		bevel        ; Bevel (cut-off corners)
+		round        ; Round corners (also a line-cap)
+		miter-round  ; Miter with rounded truncation
+		miter-revert ; Miter with revert-to-bevel fallback
+		;- arc types:
+		open
+		pie
+		closed ; same as pie
+		chord
+		sweep
+		large
+		;- line-cap (`round` is listed with line-join):
+		butt         ; Flat end perpendicular to line direction
+		square       ; Square extension beyond endpoint
+		round-in     ; Inner circular semicircle
+		triangle     ; Triangle pointing away from endpoint
+		triangle-in  ; Inner triangle
+	]
+]
+
+;; ---------------------------------------------------------------------------
+;; Commands.
+;; The `_init` command is injected as the first one by the generator.
+commands: [
+	draw: [
+		{Draws scalable vector graphics to an image}
+		image    [image! pair!] "Target image, or a size of a new one"
+		commands [block!]       "The draw dialect"
+	]
+	;; A scratch pad for quick native experiments - not part of the module's
+	;; interface. Enable it here AND in the nest file (which leaves
+	;; %src/agg-commands-test.cpp out of the build) at the same time; the
+	;; command must stay LAST, so that enabling it cannot move the indices of
+	;; the commands above.
+	;test: [
+	;	{Draws a hardcoded test scene into an image (used for quick native experiments)}
+	;	image [image! pair!] "Target image, or a size of a new one"
+	;]
+]

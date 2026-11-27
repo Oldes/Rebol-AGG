@@ -10,4 +10,5 @@
 !/ci-test.r3
 !/test.r3
 !*.reb
+!*.r3
 !/test

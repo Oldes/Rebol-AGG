@@ -7,17 +7,28 @@
 // SPDX-License-Identifier: MIT
 // =============================================================================
 // Rebol/AGG extension utils
+//
+// Shared by the entry points (agg.c) and the command sources. Includes the
+// generated header, which has no include guard of its own - so include THIS
+// header, never gen-agg.h directly. From C++ it is included by
+// agg-commands.h, inside `extern "C"`.
 // =============================================================================
 
 #ifndef AGG_UTILS_H
 #define AGG_UTILS_H
 
-#include "agg-rebol-extension.h"
+#include "gen-agg.h"
 
-REBOOL fetch_word(REBSER *cmds, REBCNT index, u32* words, REBCNT *cmd);
-REBOOL fetch_mode(REBSER *cmds, REBCNT index, REBCNT *result, REBCNT start, REBCNT max);
-REBOOL fetch_color(REBSER *cmds, REBCNT index, REBCNT *cmd);
+//== dialect evaluation buffers ==============================================
+// Sizes of the per-call scratch buffers (`doubles` and `arg`) which the
+// RESOLVE_* macros below write into. These are locals of each dialect
+// function - not globals - so the dialect stays re-entrant and nothing
+// unprefixed lands in the binary of an embedded build.
+#define DOUBLE_BUFFER_SIZE 16
+#define ARG_BUFFER_SIZE    8
 
+// Reads a word at `index` and maps it through `words`; TRUE when it is one.
+REBOOL agg_fetch_word(REBSER *cmds, REBCNT index, u32* words, REBCNT *cmd);
 
 
 #ifndef PI
@@ -27,7 +38,11 @@ REBOOL fetch_color(REBSER *cmds, REBCNT index, REBCNT *cmd);
 #define TO_RADIANS(value) ((value) *= PI / 180.0)
 #define AS_RADIANS(value) (value * PI / 180.0)
 
-#define AS_RGBA(t) agg::rgba8(t.bytes[1], t.bytes[2], t.bytes[3], t.bytes[0]==3?255:t.bytes[4])
+// Rebol tuple (r.g.b or r.g.b.a) to AGG's color. A tuple shorter than four
+// bytes is fully opaque.
+#define AS_RGBA(t) agg::rgba8((t).tuple_bytes[0], (t).tuple_bytes[1], (t).tuple_bytes[2], \
+	(t).tuple_len < 4 ? 255 : (t).tuple_bytes[3])
+
 #define ARG_SERIES(n) (REBSER*)arg[n].series
 #define ARG_INDEX(n)           arg[n].index
 #define ARG_BOOL(n)  (bool)arg[n].int32a
@@ -37,14 +52,17 @@ REBOOL fetch_color(REBSER *cmds, REBCNT index, REBCNT *cmd);
 #define ARG_COLOR(n) AS_RGBA(arg[n])
 #define ARG_DOUBLE(n)(double)arg[n].dec64
 #define ARG_INT64(n) (double)arg[n].int64
-#define ARG_WORD(n) RL_FIND_WORD(agg_arg_words, arg[n].int32a);
+#define ARG_WORD(n) RL_FIND_WORD(Agg_arg_words, arg[n].int32a);
 #define ARG_NUMBER(n) (type==RXT_INTEGER ? ARG_INT64(n) : ARG_DOUBLE(n))
 
 #define TYPE_IS_NUMBER (type == RXT_INTEGER || type == RXT_DECIMAL || type == RXT_PERCENT)
 #define TYPE_IS_LOGIC  (type == RXT_LOGIC || type == RXT_NONE)
 
 
-#define TUPLE_TO_COLOR(t) (REBCNT)((t.bytes[0]==3?255:t.bytes[4])<<24 | (t.bytes[1])<<16 | (t.bytes[2])<<8 |  (t.bytes[3]))
+//== dialect argument resolution ==============================================
+// Each macro consumes one value of the command block at `index` and expects
+// these locals to be in scope: `cmds`, `index`, `type`, `arg[]`, `doubles[]`
+// and an `error:` label. `a` is a slot in `arg`, `d` a slot in `doubles`.
 
 #define FETCH_2_PAIRS(c,i, a1, a2) (\
 	   RXT_PAIR == RL_GET_VALUE(c, i,   &a1) \
@@ -108,13 +126,9 @@ REBOOL fetch_color(REBSER *cmds, REBCNT index, REBCNT *cmd);
 	doubles[d]   = arg[a].pair.x; \
 	doubles[d+1] = arg[a].pair.y;
 
-#define DRAW_GEOMETRY(ctx, mode, path) \
-	if (has_fill  ) blContextFillGeometry  (&ctx, mode, path);\
-	if (has_stroke) blContextStrokeGeometry(&ctx, mode, path);
-
 #define ARG_X(n) (arg[n].pair.x)
 #define ARG_Y(n) (arg[n].pair.y)
 
-#define OPT_WORD_FLAG(flag, name) if (fetch_word(cmds, index, agg_arg_words, &cmd) && cmd == name) { flag = TRUE; index++; }
+#define OPT_WORD_FLAG(flag, name) if (agg_fetch_word(cmds, index, Agg_arg_words, &cmd) && cmd == name) { flag = TRUE; index++; }
 
 #endif //AGG_UTILS_H

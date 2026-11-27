@@ -13,7 +13,7 @@
 
 
 template<class SrcPixelFormat>
- void
+ static void
  drawIcon(SrcPixelFormat& pixFmt, int x, int y, int width, int height)
  {
      agg::rendering_buffer   renBuffer;
@@ -81,7 +81,7 @@ template<class SrcPixelFormat>
  }
 
  template<class PixFormat, class BlurType>
- void
+ static void
  blurImage(PixFormat& pixFmt, int x, int y, int width, int height, BlurType& blur, double radius)
  {
      agg::rendering_buffer   renBuffer;
@@ -90,7 +90,7 @@ template<class SrcPixelFormat>
      blur.blur (subPixFmt, radius);
  }
 
- void
+ static void
  drawText (const char* str,
            double x,
            double y,
@@ -165,7 +165,7 @@ template<class SrcPixelFormat>
  }
 
 #ifdef _WIN32
-int CALLBACK enum_fonts_proc(ENUMLOGFONTEXA* elf, NEWTEXTMETRICEXA* ntm, int type, LPARAM lParam)
+static int CALLBACK enum_fonts_proc(ENUMLOGFONTEXA* elf, NEWTEXTMETRICEXA* ntm, int type, LPARAM lParam)
 {
     printf("Font: \"%s\" (charset=%d)\n", elf->elfLogFont.lfFaceName, elf->elfLogFont.lfCharSet);
     return 1;  // Continue enumeration
@@ -183,7 +183,7 @@ static agg::int8u g_image[] = {
 
 
 
-COMMAND cmd_test_old(RXIFRM *frm, void *ctx) {
+static COMMAND cmd_test_old(RXIFRM *frm, void *ctx) {
 	REBXYF size;
 	REBINT w, h;
 	REBSER *reb_img = 0;
@@ -346,7 +346,7 @@ fontCache.precache(' ', 127);
 	return RXR_VALUE;
 }
 
-COMMAND cmd_test(RXIFRM *frm, void *ctx) {
+COMMAND cmd_agg_test(RXIFRM *frm, void *ctx) {
     REBXYF size;
     REBINT w, h;
     REBSER *reb_img = 0;
@@ -393,4 +393,4 @@ COMMAND cmd_test(RXIFRM *frm, void *ctx) {
     m_graphics.noLine();
     m_graphics.text(100, 20, "Regular Raster Text -- Fast, but can't be");
     return RXR_VALUE;
-}
+}

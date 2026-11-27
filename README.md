@@ -6,7 +6,7 @@
 
 # Rebol/AGG
 
-AGG (Anti-Grain Geometry) extension for [Rebol3](https://github.com/Oldes/Rebol3) (version 3.14.1 and higher)  
+AGG (Anti-Grain Geometry) extension for [Rebol3](https://github.com/Oldes/Rebol3) (version 3.22.5 and higher)  
 **(This is still work in progress!)**
 
 ## Usage
@@ -15,13 +15,6 @@ agg: import agg
 img: agg/draw 600x600 [pen red line-width 5 triangle 0x0 600x600 300x600]
 save %temp.png img
 ```
-
-## Extension commands:
-
-#### `draw` `:image` `:commands`
-Draws scalable vector graphics to an image
-* `image` `[image! pair!]`
-* `commands` `[block!]`
 
 # AGG Draw Dialect Commands Reference
 
@@ -633,3 +626,11 @@ shape [
 
 **Usage in Draw:** Paths are consumed by `shape` in the main draw dialect, inheriting fill/pen state. All commands support batching multiple segments for efficiency.
 
+
+## Extension commands:
+
+
+#### `draw` `:image` `:commands`
+Draws scalable vector graphics to an image
+* `image` `[image! pair!]` Target image, or a size of a new one
+* `commands` `[block!]` The draw dialect
