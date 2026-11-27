@@ -105,8 +105,9 @@ static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_ind
         double k = 1.0 / len;
         color1 = stops[s].color;
         color2 = stops[s+1].color;
+        // The segments are contiguous, so `idx` is `start + j` here.
         for(unsigned j = 0; j < len; ++j) {
-            array[idx++] = color1.gradient(color2, double(idx - start) * k);
+            array[idx++] = color1.gradient(color2, double(j) * k);
         }
     }
     // Use the last color to fill the rest if needed.

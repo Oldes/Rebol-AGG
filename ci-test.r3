@@ -322,6 +322,29 @@ group "draw: gradients"
 	]
 ]
 
+;; The ramp's first entry must be exactly the first stop, so the part padded
+;; before the gradient's start is that color. (Its entries used to be computed
+;; from an index which was also incremented in the same expression, so the
+;; result depended on the compiler's evaluation order.)
+--test-- "the area padded before the start is the first color" [
+	d: draw 16x16 [pen off fill 'linear [255.0.0 0.0.255] 8x0 16x0 box 0x0 16x16]
+	is? (px d 2 8) 255.0.0
+]
+--test-- "the area padded before the start is the first color (with offsets)" [
+	d: draw 16x16 [pen off fill 'linear [255.0.0 0.0 0.0.255 1.0] 8x0 16x0 box 0x0 16x16]
+	is? (px d 2 8) 255.0.0
+]
+--test-- "three stops run through the middle one" [
+	d: draw 32x16 [pen off fill 'linear [255.0.0 0.255.0 0.0.255] 0x0 32x0 box 0x0 32x16]
+	l: px d 1 8
+	m: px d 16 8
+	r: px d 30 8
+	any [
+		all [l/1 > l/2  m/2 > m/1  m/2 > m/3  r/3 > r/2]
+		reform ["left" mold l "middle" mold m "right" mold r]
+	]
+]
+
 ;;=============================================================================
 group "draw: push"
 ;;=============================================================================
