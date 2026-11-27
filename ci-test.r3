@@ -611,6 +611,44 @@ group "draw: gradients"
 ]
 
 ;;=============================================================================
+group "draw: vector arguments"
+;;=============================================================================
+
+;; NOTE: a vector shorter than one point used to be read past its end - for
+;; `line` and `polygon` the point counter then wrapped around and the loop ran
+;; for about 4 billion points. A position past the tail (a vector cleared after
+;; the position was taken) wrapped the length the same way in all readers.
+;; Such an argument is skipped and the evaluation continues.
+empty-v: make vector! [f64! 0]
+one-v:   #(f64! [1.0])
+stale-v: at v: #(f64! [0.0 0.0 8.0 8.0 0.0 8.0 8.0 0.0 1.0 1.0 0.0 0.0]) 3
+clear v
+
+foreach [label vec] reduce ["an empty vector" empty-v  "a single number" one-v  "a position past the tail" stale-v][
+	foreach cmd [line polygon point triangle matrix][
+		;; NOTE: only the dialect is composed - a `compose/deep` of the whole
+		;; test would evaluate the `(px d 4 4)` paren before the draw.
+		blk: compose [(cmd) (vec) pen off fill 255.0.0 box 0x0 8x8]
+		--test-- ajoin [mold cmd " with " label " is skipped"] [
+			d: draw 8x8 blk
+			is? (px d 4 4) 255.0.0
+		]
+	]
+]
+--test-- "a line from a vector" [
+	d: draw 16x16 [pen 255.0.0 line-width 4 line #(f64! [0.0 8.0 16.0 8.0])]
+	is? (px d 8 8) 255.0.0
+]
+--test-- "a polygon from a vector" [
+	d: draw 16x16 [pen off fill 255.0.0 polygon #(f64! [0.0 0.0 16.0 0.0 16.0 16.0 0.0 16.0])]
+	is? (px d 8 8) 255.0.0
+]
+--test-- "a vector given at a position" [
+	d: draw 16x16 compose [pen off fill 255.0.0 polygon (at #(f64! [99.0 99.0 0.0 0.0 16.0 0.0 16.0 16.0 0.0 16.0]) 3)]
+	is? (px d 8 8) 255.0.0
+]
+
+;;=============================================================================
 group "draw: error recovery"
 ;;=============================================================================
 

@@ -127,7 +127,7 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
     Agg2D::LineJoin join_type;
     Agg2D::LineCap   cap_type;
     double rot, rx, ry, cx, cy, sx, sy, tx, ty;
-    REBCNT word, idx, num;
+    REBCNT word, idx, num, avail;
     Agg2D::Transformations tr;
     REBSER *ser;
 
@@ -484,7 +484,11 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 ser = (REBSER*)arg[0].series;
                 if (RXI_VECTOR_TYPE(arg[0].vector.info) != VTSF64) goto error; // only double values are allowed
                 idx = arg[0].index;
-                num = (ser->tail - idx)  >> 1;   // 2 values per point
+                // NOTE: the position may be past the tail (when the vector was
+                // shortened after it was taken) - never subtract it blindly.
+                avail = idx < ser->tail ? ser->tail - idx : 0;
+                num = avail >> 1;   // 2 values per point
+                if (num == 0) goto error; // not even one point
                 REBDEC* data = (REBDEC*)ser->data + idx; // the value may not be at head
                 gc->moveTo(data[0], data[1]);
                 num--; data += 2;
@@ -632,7 +636,11 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 ser = (REBSER*)arg[0].series;
                 if (RXI_VECTOR_TYPE(arg[0].vector.info) != VTSF64) goto error; // only double values are allowed
                 idx = arg[0].index;
-                num = (REBCNT)floor((REBDEC)(ser->tail - idx) / 6); // 6 values per triangle (3 points)
+                // NOTE: the position may be past the tail (when the vector was
+                // shortened after it was taken) - never subtract it blindly.
+                avail = idx < ser->tail ? ser->tail - idx : 0;
+                num = avail / 6; // 6 values per triangle (3 points)
+                if (num == 0) goto error; // not even one triangle
                 REBDEC* data = (REBDEC*)ser->data + idx;
                 while (num-- > 0) {
                     gc->triangle(data[0], data[1], data[2], data[3], data[4], data[5]);
@@ -718,7 +726,11 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 ser = (REBSER*)arg[0].series;
                 if (RXI_VECTOR_TYPE(arg[0].vector.info) != VTSF64) goto error; // only double values are allowed
                 idx  = arg[0].index;
-                num  = (ser->tail - idx) >> 1;   // 2 values per point
+                // NOTE: the position may be past the tail (when the vector was
+                // shortened after it was taken) - never subtract it blindly.
+                avail = idx < ser->tail ? ser->tail - idx : 0;
+                num  = avail >> 1;   // 2 values per point
+                if (num == 0) goto error; // not even one point
                 REBDEC* data = (REBDEC*)ser->data + idx; // the value may not be at head
                 while(num-- > 0) {
                     gc->point(data[0], data[1]);
@@ -825,8 +837,11 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             if (type == RXT_VECTOR) {
                 ser = (REBSER*)arg[0].series;
                 idx = arg[0].index;
-                // Validate that vecor has at least 6 double values.
-                if (RXI_VECTOR_TYPE(arg[0].vector.info) != VTSF64 || (ser->tail - idx) < 6) goto error;
+                // NOTE: the position may be past the tail (when the vector was
+                // shortened after it was taken) - never subtract it blindly.
+                avail = idx < ser->tail ? ser->tail - idx : 0;
+                // Validate that vector has at least 6 double values.
+                if (RXI_VECTOR_TYPE(arg[0].vector.info) != VTSF64 || avail < 6) goto error;
                 double* data = (double*)ser->data + idx;
                 std::copy(data, data + 6, tr.affineMatrix);
             }
