@@ -334,6 +334,34 @@ group "draw: colors"
 ]
 
 ;;=============================================================================
+group "draw: the matrix"
+;;=============================================================================
+
+;; NOTE: the skew angles are in degrees, but they used to be passed on as
+;; radians - so `skew 45x0` sheared by tan(45 rad), about 1.62, not by 1.
+;; A shear by 45 degrees moves a point sideways by its distance from the axis.
+--test-- "skew x is in degrees" [
+	;; (x, y) -> (x + y, y): at y = 12 the box spans x = 12..16
+	d: draw 32x16 [pen off fill 255.0.0 skew 45x0 box 0x0 4x16]
+	all [(px d 13 12) == 255.0.0  (px d 2 12) == 255.255.255  (px d 18 12) == 255.255.255]
+]
+--test-- "skew y is in degrees" [
+	;; (x, y) -> (x, y + x): at x = 12 the box spans y = 12..16
+	d: draw 16x32 [pen off fill 255.0.0 skew 0x45 box 0x0 16x4]
+	all [(px d 12 13) == 255.0.0  (px d 12 2) == 255.255.255  (px d 12 18) == 255.255.255]
+]
+--test-- "skew around a pivot is in degrees" [
+	;; (x, y) -> (x + y - 8, y): at y = 12 the box spans x = 4..8
+	d: draw 32x16 [pen off fill 255.0.0 skew 45x0 0x8 box 0x0 4x16]
+	all [(px d 5 12) == 255.0.0  (px d 1 12) == 255.255.255  (px d 10 12) == 255.255.255]
+]
+--test-- "a small skew is a small shear" [
+	;; 10 degrees: at y = 15 the box is shifted by about 2.6 pixels
+	d: draw 16x16 [pen off fill 255.0.0 skew 10x0 box 0x0 8x16]
+	all [(px d 4 15) == 255.0.0  (px d 9 15) == 255.0.0  (px d 1 15) == 255.255.255]
+]
+
+;;=============================================================================
 group "draw: gradients and the matrix"
 ;;=============================================================================
 
