@@ -84,6 +84,7 @@ r3-extension: [
 		%src/agg2d.cpp
 		%src/agg-commands-draw.cpp
 		%src/agg-commands-path.cpp
+		%src/agg-commands-image.c
 		;; A scratch pad for native experiments; enable it here and in the
 		;; `commands:` block of %src/agg.reb at the same time.
 		;%src/agg-commands-test.cpp

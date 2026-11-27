@@ -972,8 +972,10 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 int w = arg[0].width;
                 int h = arg[0].height;
 
+                // NOTE: the source is taken as premultiplied (see `premultiply`)
+                // and never modified. It used to be premultiplied here, in place,
+                // so every draw changed the caller's image once more.
                 Agg2D::Image image(pixels, w, h, w * PixelFormat::pix_width);
-                image.premultiply();
                 
                 // Check for scaled rect
                 type = RL_GET_VALUE(cmds, index, &arg[2]);

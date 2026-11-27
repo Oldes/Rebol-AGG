@@ -16,6 +16,21 @@ img: agg/draw 600x600 [pen red line-width 5 triangle 0x0 600x600 300x600]
 save %temp.png img
 ```
 
+### Images are premultiplied
+
+Like the Blend2D extension, `draw` takes image sources (`image`, and an image used as a `fill`)
+with **premultiplied** alpha, and never modifies them. A Rebol `image!` keeps straight alpha
+everywhere else (`make image!`, the decoders), so an image with translucent pixels is passed
+through `premultiply` once, before it is drawn. Fully opaque images are the same either way.
+
+```rebol
+sprite: agg/premultiply load %sprite.png   ;; once
+img: agg/draw 600x600 [image sprite 10x10 image sprite 100x10]
+```
+
+`premultiply/back` undoes it. At an alpha below 255 several colors premultiply to the same
+value, so a round trip is not exact for translucent pixels.
+
 # AGG Draw Dialect Commands Reference
 
 The AGG Draw dialect provides comprehensive 2D vector graphics capabilities through Rebol's block-based syntax. Each command configures state or immediately renders geometry with flexible coordinate input.
@@ -634,3 +649,8 @@ shape [
 Draws scalable vector graphics to an image
 * `image` `[image! pair!]` Target image, or a size of a new one
 * `commands` `[block!]` The draw dialect
+
+#### `premultiply` `:image`
+Multiplies the colour channels of an image by its alpha, in place
+* `image` `[image!]` Modified (all pixels, even when not at its head)
+* `/back` Undoes the premultiplication instead

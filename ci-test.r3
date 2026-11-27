@@ -200,6 +200,7 @@ group "Module surface"
 ;; `test` is a scratch pad for native experiments and is commented out in
 ;; the specification - a build which exposes it was made with it enabled.
 --test-- "test is not part of the module" [none? in agg 'test]
+--test-- "premultiply is a command" [command? :agg/premultiply]
 --test-- "init-words is gone" [none? in agg 'init-words]
 --test-- "draw documents itself" [
 	spec: spec-of :agg/draw
@@ -733,6 +734,131 @@ group "draw: error recovery"
 --test-- "values before the first path command are skipped" [
 	d: draw 16x16 [pen off fill 255.0.0 shape [1 "two" move 0x0 line 4x0 4x4 0x4 close]]
 	all [(px d 2 2) == 255.0.0  (px d 10 10) == 255.255.255]
+]
+
+;;=============================================================================
+group "premultiply"
+;;=============================================================================
+
+premultiply: :agg/premultiply
+
+;; The same results as the Blend2D extension's `premultiply`.
+--test-- "premultiply scales the colour by the alpha" [
+	i: make image! 1x1  i/1: 255.255.255.128
+	premultiply i
+	is? i/1 128.128.128.128
+]
+--test-- "/back undoes it" [
+	i: make image! 1x1  i/1: 128.128.128.128
+	premultiply/back i
+	is? i/1 255.255.255.128
+]
+--test-- "an opaque pixel is left alone" [
+	i: make image! 1x1  i/1: 10.20.30
+	premultiply i
+	is? i/1 10.20.30.255
+]
+--test-- "the forward step truncates, like the PREMULTIPLY native" [
+	i: make image! 1x1  i/1: 100.200.255.100   ;; 39.2  78.4  100
+	premultiply i
+	is? i/1 39.78.100.100
+]
+--test-- "a transparent pixel is left alone by /back" [
+	i: make image! 1x1  i/1: 0.0.0.0
+	premultiply/back i
+	is? i/1 0.0.0.0
+]
+--test-- "/back is clamped" [
+	i: make image! 1x1  i/1: 200.10.10.100   ;; color above alpha - not premultiplied data
+	premultiply/back i
+	is? i/1 255.27.27.100
+]
+;; At an alpha below 255 several colors premultiply to the same value, so a
+;; round trip cannot be exact - but going back and forth again from the
+;; premultiplied side must not change anything.
+--test-- "premultiplied values survive /back and premultiply" [
+	bad: copy []
+	foreach a [1 2 3 64 100 128 200 254][
+		repeat p a + 1 [
+			c: as-color p - 1 p - 1 p - 1
+			c/4: a
+			i: make image! 1x1  i/1: c
+			premultiply/back i
+			premultiply i
+			if i/1 <> c [append bad c]
+		]
+	]
+	any [empty? bad  reform [length? bad "changed, first:" mold copy/part bad 4]]
+]
+--test-- "a round trip is off by less than 255 / alpha / 2 + 1" [
+	bad: copy []
+	foreach a [16 64 128 200 254 255][
+		limit: 255 / a / 2 + 1
+		repeat v 256 [
+			c: as-color v - 1 v - 1 v - 1
+			c/4: a
+			i: make image! 1x1  i/1: c
+			premultiply i
+			premultiply/back i
+			if limit <= absolute i/1/1 - c/1 [append bad reduce [c i/1]]
+		]
+	]
+	any [empty? bad  reform [(length? bad) / 2 "too far, first:" mold copy/part bad 4]]
+]
+--test-- "an opaque round trip is exact" [
+	i: make image! 1x1  i/1: 10.20.30
+	premultiply i
+	premultiply/back i
+	is? i/1 10.20.30.255
+]
+--test-- "premultiply returns the image" [
+	i: make image! 2x2
+	same? i premultiply i
+]
+--test-- "all pixels are converted, even when not at the head" [
+	i: make image! 2x1  i/1: 255.255.255.128  i/2: 255.255.255.128
+	premultiply next i
+	is? i/1 128.128.128.128
+]
+
+;;=============================================================================
+group "draw: images"
+;;=============================================================================
+
+;; NOTE: `draw` takes image sources as premultiplied, like the Blend2D
+;; extension. It used to premultiply them itself - in place, so every draw
+;; changed the caller's image once more.
+half: make image! reduce [2x2 255.0.0.128]   ;; straight alpha
+--test-- "a blit does not modify its source" [
+	copy-of: copy half
+	draw 4x4 [image half 0x0]
+	draw 4x4 [image half 0x0]
+	half == copy-of
+]
+--test-- "a scaled blit does not modify its source" [
+	copy-of: copy half
+	draw 8x8 [image half 0x0 8x8]
+	draw 8x8 [image half 0x0 200%]
+	half == copy-of
+]
+--test-- "an image fill does not modify its source" [
+	copy-of: copy half
+	draw 4x4 [fill half box 0x0 4x4]
+	half == copy-of
+]
+--test-- "the same blit gives the same result twice" [
+	pre: premultiply copy half
+	a: draw 4x4 [image pre 0x0]
+	b: draw 4x4 [image pre 0x0]
+	a == b
+]
+--test-- "an opaque image is blitted as it is" [
+	d: draw 8x8 [image src 2x2]
+	all [(px d 3 3) == 0.255.0  (px d 0 0) == 255.255.255]
+]
+--test-- "an opaque image is scaled as it is" [
+	d: draw 8x8 [image src 0x0 8x8]
+	all [(px d 1 1) == 0.255.0  (px d 6 6) == 0.255.0]
 ]
 
 ;;=============================================================================

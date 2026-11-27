@@ -203,6 +203,11 @@ commands: [
 		image    [image! pair!] "Target image, or a size of a new one"
 		commands [block!]       "The draw dialect"
 	]
+	premultiply: [
+		{Multiplies the colour channels of an image by its alpha, in place}
+		image [image!] "Modified (all pixels, even when not at its head)"
+		/back "Undoes the premultiplication instead"
+	]
 	;; A scratch pad for quick native experiments - not part of the module's
 	;; interface. Enable it here AND in the nest file (which leaves
 	;; %src/agg-commands-test.cpp out of the build) at the same time; the

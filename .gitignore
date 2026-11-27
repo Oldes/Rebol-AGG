@@ -12,3 +12,4 @@
 !*.reb
 !*.r3
 !/test
+/src/gen-*.c
