@@ -92,10 +92,6 @@ class Agg2D
     typedef agg::span_allocator<ColorType> SpanAllocator;
     typedef agg::pod_array<ColorType> GradientArray;
 
-    typedef agg::span_gradient<ColorType, agg::span_interpolator_linear<>, agg::gradient_x,      GradientArray> LinearGradientSpan;
-    typedef agg::span_gradient<ColorType, agg::span_interpolator_linear<>, agg::gradient_circle, GradientArray> RadialGradientSpan;
-    typedef agg::span_gradient<ColorType, agg::span_interpolator_linear<>, agg::gradient_conic,  GradientArray> ConicGradientSpan;
-
 #ifdef AGG2D_USE_FREETYPE
     typedef agg::font_engine_freetype_int32       FontEngine;
 #else
@@ -398,23 +394,6 @@ public:
 
     void fillGradient(RenderType type, double x, double y, double a=0, double b=0);
     void lineGradient(RenderType type, double x, double y, double a=0, double b=0);
-
-    void fillLinearGradient(double x1, double y1, double x2, double y2);
-    void lineLinearGradient(double x1, double y1, double x2, double y2);
-
-
-    void fillLinearGradient(double x1, double y1, double x2, double y2, Color c1, Color c2, double profile=1.0);
-    void lineLinearGradient(double x1, double y1, double x2, double y2, Color c1, Color c2, double profile=1.0);
-
-    void fillRadialGradient(double x, double y, double r, Color c1, Color c2, double profile=1.0);
-    void lineRadialGradient(double x, double y, double r, Color c1, Color c2, double profile=1.0);
-    void fillRadialGradient(double x, double y, double r, Color c1, Color c2, Color c3);
-    void lineRadialGradient(double x, double y, double r, Color c1, Color c2, Color c3);
-
-    void fillRadialGradient(double x, double y, double r);
-    void lineRadialGradient(double x, double y, double r);
-
-    void fillConicGradient(double x, double y);
 
     void fillImage(unsigned char* buf, int width, int height, int stride);
 
