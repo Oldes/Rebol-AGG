@@ -28,6 +28,10 @@ sprite: agg/premultiply load %sprite.png   ;; once
 img: agg/draw 600x600 [image sprite 10x10 image sprite 100x10]
 ```
 
+The image `draw` draws into is premultiplied as well (Blend2D's `PRGB32`): a translucent pixel
+is stored with its colour already multiplied by its alpha. So an image made by `draw` can be
+drawn again as it is, and it is `premultiply/back` which gives its straight colours.
+
 `premultiply/back` undoes it. At an alpha below 255 several colors premultiply to the same
 value, so a round trip is not exact for translucent pixels.
 

@@ -885,6 +885,79 @@ half: make image! reduce [2x2 255.0.0.128]   ;; straight alpha
 ]
 
 ;;=============================================================================
+group "draw: the premultiplied target"
+;;=============================================================================
+
+;; Like the Blend2D extension, `draw` treats the target image as premultiplied
+;; (PRGB32): a translucent pixel in it is stored with its colour already
+;; multiplied by its alpha. (AGG's `blender_rgba`, which Agg2D renders shapes
+;; with, blends plain colours INTO a premultiplied buffer; images go through
+;; `blender_rgba_pre`.) Opaque pixels are the same either way, so only the
+;; translucent ones are checked here.
+;; The image `draw` makes can therefore be drawn again as it is - it is
+;; already what `image` and `fill` expect as a source.
+;; `raw` reads a whole pixel (alpha included) as it is stored.
+raw: func ["Returns a pixel as stored" img [image!] x [integer!] y [integer!]][
+	img/(1 + x + (y * img/width))
+]
+
+--test-- "a translucent fill is stored premultiplied" [
+	d: draw 4x4 [clear-all pen off fill 255.0.0.128 box 0x0 4x4]
+	near?/within (raw d 2 2) 128.0.0.128 1
+]
+--test-- "a translucent pen is stored premultiplied" [
+	d: draw 8x8 [clear-all fill off pen 0.0.255.128 line-width 8 line 0x4 8x4]
+	near?/within (raw d 4 4) 0.0.128.128 1
+]
+--test-- "alpha gives a premultiplied pixel" [
+	d: draw 4x4 [clear-all alpha 50% pen off fill 0.255.0 box 0x0 4x4]
+	t: raw d 2 2
+	any [
+		all [t/4 > 120  t/4 < 135  2 >= absolute t/2 - t/4]
+		reform ["got" mold t]
+	]
+]
+--test-- "a translucent gradient is stored premultiplied" [
+	d: draw 16x4 [clear-all pen off fill 'linear [255.0.0.128 255.0.0.128] 0x0 16x0 box 0x0 16x4]
+	near?/within (raw d 8 2) 128.0.0.128 1
+]
+--test-- "fill-all is stored premultiplied" [
+	d: draw 4x4 [clear-all fill 255.0.0.128 fill-all]
+	near?/within (raw d 2 2) 128.0.0.128 1
+]
+--test-- "translucent over translucent is source-over in premultiplied terms" [
+	;; d = s + d * (1 - sa): 128.0.0.128 under 0.0.128.128 gives 64.0.128.192
+	d: draw 4x4 [clear-all pen off fill 255.0.0.128 box 0x0 4x4 fill 0.0.255.128 box 0x0 4x4]
+	t: raw d 2 2
+	any [
+		all [2 >= absolute t/1 - 64  t/2 = 0  2 >= absolute t/3 - 128  2 >= absolute t/4 - 192]
+		reform ["got" mold t]
+	]
+]
+--test-- "a shape and a blit of the same colour store the same pixels" [
+	a: draw 4x4 [clear-all pen off fill 255.0.0.128 box 0x0 4x4]
+	pre: premultiply make image! reduce [4x4 255.0.0.128]
+	b: draw 4x4 [clear-all image pre 0x0]
+	near?/within (raw a 2 2) (raw b 2 2) 1
+]
+--test-- "a drawn image can be drawn again as it is" [
+	;; drawing it into a white image must equal drawing the box there directly
+	layer:  draw 4x4 [clear-all pen off fill 255.0.0.128 box 0x0 4x4]
+	direct: draw 4x4 [pen off fill 255.0.0.128 box 0x0 4x4]
+	via:    draw 4x4 [image layer 0x0]
+	near?/within (px via 2 2) (px direct 2 2) 2
+]
+--test-- "premultiply/back gives the straight colour of a drawn pixel" [
+	d: draw 4x4 [clear-all pen off fill 255.0.0.128 box 0x0 4x4]
+	premultiply/back d
+	near?/within (raw d 2 2) 255.0.0.128 2
+]
+--test-- "opaque drawing is the same as before" [
+	d: draw 4x4 [clear-all pen off fill 75.150.225 box 0x0 4x4]
+	is? (raw d 2 2) 75.150.225.255
+]
+
+;;=============================================================================
 group "draw: push"
 ;;=============================================================================
 
