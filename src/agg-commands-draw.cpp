@@ -779,6 +779,7 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         /// Apply skew/shear transformation
         case W_AGG_CMD_SKEW:
             RESOLVE_NUMBER_OR_PAIR_ARG(0, 0); /// Skew angles sx,sy in degrees
+            if (type != RXT_PAIR) doubles[1] = 0; /// a number is the x angle only
             TO_RADIANS(doubles[0]);           /// converted to radians
             TO_RADIANS(doubles[1]);
             RESOLVE_ARG_PAIR_DOUBLES_OPTIONAL(1, 2);

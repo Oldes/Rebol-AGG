@@ -385,6 +385,24 @@ group "draw: colors"
 group "draw: the matrix"
 ;;=============================================================================
 
+;; NOTE: a single number used to set both angles, and `skew 45` collapsed
+;; everything onto a line (the matrix [1 1; 1 1] is degenerate). It is the
+;; x angle only.
+--test-- "skew with a number is the x angle" [
+	a: draw 32x16 [pen off fill 255.0.0 skew 45 box 0x0 4x16]
+	b: draw 32x16 [pen off fill 255.0.0 skew 45x0 box 0x0 4x16]
+	a == b
+]
+--test-- "skew 45 does not collapse the drawing" [
+	;; (x, y) -> (x + y, y): at y = 2 the box spans x = 2..6, at y = 12 x = 12..16
+	d: draw 32x16 [pen off fill 255.0.0 skew 45 box 0x0 4x16]
+	all [(px d 3 2) == 255.0.0  (px d 13 12) == 255.0.0  (px d 3 12) == 255.255.255]
+]
+--test-- "skew with a number and a pivot" [
+	a: draw 32x16 [pen off fill 255.0.0 skew 45 0x8 box 0x0 4x16]
+	b: draw 32x16 [pen off fill 255.0.0 skew 45x0 0x8 box 0x0 4x16]
+	a == b
+]
 ;; NOTE: the skew angles are in degrees, but they used to be passed on as
 ;; radians - so `skew 45x0` sheared by tan(45 rad), about 1.62, not by 1.
 ;; A shear by 45 degrees moves a point sideways by its distance from the axis.
