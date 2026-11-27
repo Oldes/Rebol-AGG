@@ -234,7 +234,8 @@ rotate: [
 ]
 transform: [
     "Apply affine transformation relative to optional center"
-    center    [pair!   "Rotation/scale pivot point" optional]
+    "(moves the center to the origin, scales, rotates, and moves it back plus the offset)"
+    center    [pair!   "Rotation/scale pivot point, in the current coordinates" optional]
     rotate    [number! "Angle in degrees"]
     scale-x   [number! "X scale factor"]
     scale-y   [number! "Y scale factor"]

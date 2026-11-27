@@ -385,6 +385,42 @@ group "draw: colors"
 group "draw: the matrix"
 ;;=============================================================================
 
+;; `transform center angle scale-x scale-y offset` moves the center to the
+;; origin, scales, rotates, and moves it back plus the offset - all in the
+;; current coordinates, like the single commands.
+;; NOTE: it used to be applied after the current matrix, in screen coordinates.
+--test-- "transform without an earlier matrix" [
+	d: draw 16x16 [transform 0x0 0 1 1 4x4 pen off fill 255.0.0 box 0x0 4x4]
+	all [(px d 6 6) == 255.0.0  (px d 2 2) == 255.255.255]
+]
+--test-- "transform scales in the current coordinates" [
+	;; the box 0x0..2x2 scaled by 2 is 0x0..4x4, which the translate moves to 8x8..12x12
+	d: draw 16x16 [translate 8x8 transform 0x0 0 2 2 0x0 pen off fill 255.0.0 box 0x0 2x2]
+	all [(px d 10 10) == 255.0.0  (px d 2 2) == 255.255.255  (px d 14 14) == 255.255.255]
+]
+--test-- "transform rotates around a center in the current coordinates" [
+	a: draw 16x16 [translate 4x4 transform 4x4 180 1 1 0x0 pen off fill 255.0.0 box 0x0 4x4]
+	b: draw 16x16 [translate 4x4 rotate 180 4x4 pen off fill 255.0.0 box 0x0 4x4]
+	a == b
+]
+--test-- "transform is the same as its single steps" [
+	a: draw 32x32 [
+		translate 2x3
+		transform 4x4 90 2 1 3x2
+		pen off fill 255.0.0 box 0x0 4x2
+	]
+	b: draw 32x32 [
+		translate 2x3
+		translate 7x6 rotate 90 scale 2x1 translate -4x-4  ;; offset + center, ..., -center
+		pen off fill 255.0.0 box 0x0 4x2
+	]
+	a == b
+]
+--test-- "the center is optional" [
+	a: draw 16x16 [translate 8x8 transform 90 2 1 0x0 pen off fill 255.0.0 box 0x0 2x2]
+	b: draw 16x16 [translate 8x8 transform 0x0 90 2 1 0x0 pen off fill 255.0.0 box 0x0 2x2]
+	a == b
+]
 ;; A pivot is a point in the current coordinates, like everything else.
 ;; NOTE: the pivot forms used to be applied after the current matrix - in
 ;; screen coordinates - so an earlier translate or scale moved the drawing.

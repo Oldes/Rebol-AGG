@@ -427,14 +427,19 @@ void Agg2D::pre_scale(double sx, double sy)
 
 void Agg2D::transform(double ctrX, double ctrY, double rot, double sclX ,double sclY, double trX, double trY)
 {
-    //printf("?? %lf %lf %lf %lf %lf %lf %lf\n", ctrX, ctrY, rot, sclX, sclY, trX, trY);
-    m_transform *= agg::trans_affine_translation(-ctrX, -ctrY);
-    m_transform *= agg::trans_affine_scaling(sclX, sclY);
-    m_transform *= agg::trans_affine_rotation(rot);
-    m_transform *= agg::trans_affine_translation(trX+ctrX, trY+ctrY);
-    //double t[6];
-    //m_transform.store_to(t);
-    //printf("matrix: %lf %lf %lf %lf %lf %lf\n", t[0],t[1],t[2],t[3],t[4],t[5]);
+    // Moves the center to the origin, scales, rotates, and moves it back plus
+    // the offset - in the current coordinates, like the single operations.
+    // The steps are combined on their own and PRE-multiplied as a whole.
+    // NOTE: they used to be post-multiplied one by one, so they were applied
+    // after the current matrix, in screen coordinates.
+    agg::trans_affine mtx;
+    mtx *= agg::trans_affine_translation(-ctrX, -ctrY);
+    mtx *= agg::trans_affine_scaling(sclX, sclY);
+    mtx *= agg::trans_affine_rotation(rot);
+    mtx *= agg::trans_affine_translation(trX+ctrX, trY+ctrY);
+    m_transform.premultiply(mtx);
+    m_convCurve.approximation_scale(worldToScreen(1.0) * g_approxScale);
+    m_convStroke.approximation_scale(worldToScreen(1.0) * g_approxScale);
 }
 
 
