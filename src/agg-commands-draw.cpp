@@ -122,7 +122,7 @@ static int fill_color_array_multistop(Array& array, REBSER* block, REBCNT* p_ind
 static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
     RXIARG arg[ARG_BUFFER_SIZE];
     REBDEC doubles[DOUBLE_BUFFER_SIZE];
-    REBCNT cmd_pos, cmd, type;
+    REBCNT cmd_pos = index, cmd, type;
     Agg2D::ArcType   arc_type;
     Agg2D::LineJoin join_type;
     Agg2D::LineCap   cap_type;
@@ -136,6 +136,7 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
     while (index < cmds->tail) {
         if (!agg_fetch_word(cmds, index++, Agg_cmd_words, &cmd)) {
             trace("expected word as a command!");
+            cmd_pos = index; // resume right after the value which is not one
             goto error;
         }
     process_cmd: // label is used from error loop which skip all args until it reaches valid command

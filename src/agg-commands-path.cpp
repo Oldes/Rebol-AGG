@@ -20,13 +20,14 @@
 REBCNT agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT index) {
     RXIARG arg[ARG_BUFFER_SIZE];
     REBCNT cmd, type;
-    REBCNT cmd_pos = 0;
+    REBCNT cmd_pos = index; // NOT 0 - the block may be given at a position
     bool sweepFlag = false;
     bool largeFlag = false;
 
     while (index < cmds->tail) {
         if (!agg_fetch_word(cmds, index++, Agg_cmd_words, &cmd)) {
             trace("expected word as a command!");
+            cmd_pos = index; // resume right after the value which is not one
             goto error;
         }
     process_cmd: // label is used from error loop which skip all args until it reaches valid command

@@ -508,6 +508,46 @@ group "draw: gradients"
 ]
 
 ;;=============================================================================
+group "draw: error recovery"
+;;=============================================================================
+
+;; A value which cannot be understood is skipped; the evaluation resumes at
+;; the next word which names a command.
+;; NOTE: when the very first value was not a word, the position to resume
+;; from was read uninitialized (draw) or was the head of the series instead
+;; of the position the block was given at (shape).
+--test-- "an unknown command is skipped" [
+	d: draw 8x8 [nonsense 1 2 pen off fill 255.0.0 box 0x0 8x8]
+	is? (px d 4 4) 255.0.0
+]
+--test-- "values before the first command are skipped" [
+	d: draw 8x8 [1 "two" 3x3 pen off fill 255.0.0 box 0x0 8x8]
+	is? (px d 4 4) 255.0.0
+]
+--test-- "a value between commands is skipped" [
+	d: draw 8x8 [pen off "x" fill 255.0.0 box 0x0 8x8]
+	is? (px d 4 4) 255.0.0
+]
+--test-- "a value at the end is skipped" [
+	d: draw 8x8 [pen off fill 255.0.0 box 0x0 8x8 99]
+	is? (px d 4 4) 255.0.0
+]
+--test-- "draw starts where the block is positioned" [
+	blk: [pen off fill 255.0.0 box 0x0 8x8  99  pen off fill 0.255.0 box 0x0 2x2]
+	d: draw 8x8 find blk 99
+	all [(px d 1 1) == 0.255.0  (px d 5 5) == 255.255.255]
+]
+--test-- "shape starts where the block is positioned" [
+	blk: [move 0x0 line 16x0 16x16 0x16 close  99  move 0x0 line 4x0 4x4 0x4 close]
+	d: draw 16x16 compose/only [pen off fill 255.0.0 shape (find blk 99)]
+	all [(px d 2 2) == 255.0.0  (px d 10 10) == 255.255.255]
+]
+--test-- "values before the first path command are skipped" [
+	d: draw 16x16 [pen off fill 255.0.0 shape [1 "two" move 0x0 line 4x0 4x4 0x4 close]]
+	all [(px d 2 2) == 255.0.0  (px d 10 10) == 255.255.255]
+]
+
+;;=============================================================================
 group "draw: push"
 ;;=============================================================================
 
