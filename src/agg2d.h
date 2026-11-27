@@ -321,6 +321,7 @@ public:
         bool hasFill, hasStroke;
         RenderType strokeType, fillType;
         AdaptorType fillGradientAdaptor, lineGradientAdaptor;
+        Image imgFill;
     };
 
 

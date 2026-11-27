@@ -1811,7 +1811,7 @@ void Agg2D::pushState() {
     s.fillGradientMatrix = m_fillGradientMatrix;
     s.lineGradientMatrix = m_lineGradientMatrix;
     s.fillGradientD1 = m_fillGradientD1;
-    s.lineGradientD2 = m_fillGradientD2;
+    s.fillGradientD2 = m_fillGradientD2;
     s.lineGradientD1 = m_lineGradientD1;
     s.lineGradientD2 = m_lineGradientD2;
     s.textAngle = m_textAngle;
@@ -1825,59 +1825,68 @@ void Agg2D::pushState() {
     s.evenOddFlag = m_evenOddFlag;
     s.transform = m_transform;
     s.path = m_path;  // Copies vertices
-    m_stateStack.push_back(s);
     s.pointRadius = m_pointRadius;
     s.hasFill = m_hasFill;
     s.hasStroke = m_hasStroke;
     s.strokeType = m_strokeType;
     s.fillType = m_fillType;
+    s.fillGradientAdaptor = m_fillGradientAdaptor;
+    s.lineGradientAdaptor = m_lineGradientAdaptor;
+    s.imgFill = m_img_fill;
+    // Pushed only once complete - the copy is taken here.
+    m_stateStack.push_back(s);
 }
 
 void Agg2D::popState() {
-    if (!m_stateStack.empty()) {
-        Agg2DState s = m_stateStack.back();
-        m_stateStack.pop_back();
-        m_clipBox = s.clipBox;
-        m_blendMode = s.blendMode;
-        m_imageBlendMode = s.imageBlendMode;
-        m_imageBlendColor = s.imageBlendColor;
-        m_masterAlpha = s.masterAlpha;
-        m_antiAliasGamma = s.antiAliasGamma;
-        m_fillColor = s.fillColor;
-        m_lineColor = s.lineColor;
-        m_fillGradient = s.fillGradient;
-        m_lineGradient = s.lineGradient;
-        m_lineCap = s.lineCap;
-        m_lineJoin = s.lineJoin;
-        m_fillGradientMatrix = s.fillGradientMatrix;
-        m_lineGradientMatrix = s.lineGradientMatrix;
-        m_fillGradientD1 = s.fillGradientD1;
-        m_fillGradientD2 = s.fillGradientD2;
-        m_lineGradientD1 = s.lineGradientD1;
-        m_lineGradientD2 = s.lineGradientD2;
-        m_textAngle = s.textAngle;
-        m_textAlignX = s.textAlignX;
-        m_textAlignY = s.textAlignY;
-        m_textHints = s.textHints;
-        m_fontHeight = s.fontHeight;
-        m_imageFilter = s.imageFilter;
-        m_imageResample = s.imageResample;
-        m_lineWidth = s.lineWidth;
-        m_evenOddFlag = s.evenOddFlag;
-        m_transform = s.transform;
-        m_path = std::move(s.path);
-        // Update derived: rasterizer gamma, conv objects
-        updateRasterizerGamma();
-        m_convCurve.approximation_scale(m_transform.scale());
-        m_convStroke.width(m_lineWidth);
-        m_pointRadius = s.pointRadius;
-        m_hasFill = s.hasFill;
-        m_hasStroke = s.hasStroke;
-        m_strokeType = s.strokeType;
-        m_fillType = s.fillType;
-    }
-}
+    if (m_stateStack.empty()) return;
+    Agg2DState s = m_stateStack.back();
+    m_stateStack.pop_back();
 
+    // Values which have derived state (the renderers' clip boxes, the
+    // comp-op pixel formats, the stroker, the rasterizer) are restored through
+    // their setters, so the derived state follows them.
+    clipBox(s.clipBox.x1, s.clipBox.y1, s.clipBox.x2, s.clipBox.y2);
+    blendMode(s.blendMode);
+    lineCap(s.lineCap);
+    lineJoin(s.lineJoin);
+    lineWidth(s.lineWidth);
+    fillEvenOdd(s.evenOddFlag);
+    m_masterAlpha = s.masterAlpha;
+    m_antiAliasGamma = s.antiAliasGamma;
+    updateRasterizerGamma();
+    Transformations tr;
+    s.transform.store_to(tr.affineMatrix);
+    transformations(tr); // also updates the approximation scales
+    imageFilter(s.imageFilter); // recalculates the filter LUT
+
+    m_imageBlendMode = s.imageBlendMode;
+    m_imageBlendColor = s.imageBlendColor;
+    m_fillColor = s.fillColor;
+    m_lineColor = s.lineColor;
+    m_fillGradient = s.fillGradient;
+    m_lineGradient = s.lineGradient;
+    m_fillGradientMatrix = s.fillGradientMatrix;
+    m_lineGradientMatrix = s.lineGradientMatrix;
+    m_fillGradientD1 = s.fillGradientD1;
+    m_fillGradientD2 = s.fillGradientD2;
+    m_lineGradientD1 = s.lineGradientD1;
+    m_lineGradientD2 = s.lineGradientD2;
+    m_fillGradientAdaptor = s.fillGradientAdaptor;
+    m_lineGradientAdaptor = s.lineGradientAdaptor;
+    m_textAngle = s.textAngle;
+    m_textAlignX = s.textAlignX;
+    m_textAlignY = s.textAlignY;
+    m_textHints = s.textHints;
+    m_fontHeight = s.fontHeight;
+    m_imageResample = s.imageResample;
+    m_path = std::move(s.path);
+    m_pointRadius = s.pointRadius;
+    m_hasFill = s.hasFill;
+    m_hasStroke = s.hasStroke;
+    m_strokeType = s.strokeType;
+    m_fillType = s.fillType;
+    m_img_fill = s.imgFill;
+}
 
 
 //------------------------------------------------------------------------
