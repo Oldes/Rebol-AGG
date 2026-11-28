@@ -64,6 +64,27 @@
 #include <vector>
 #include <math.h>
 
+// An image wrap mode for AGG's image_accessor_wrap: beyond the edges are the
+// edge pixels (as image_accessor_clone does, but for one axis).
+class wrap_mode_pad
+{
+public:
+    wrap_mode_pad() {}
+    wrap_mode_pad(unsigned size) : m_last(size ? size - 1 : 0), m_value(0) {}
+    AGG_INLINE unsigned operator() (int v)
+    {
+        return m_value = (v < 0) ? 0 : (unsigned(v) > m_last) ? m_last : unsigned(v);
+    }
+    AGG_INLINE unsigned operator++ ()
+    {
+        if (m_value < m_last) ++m_value;
+        return m_value;
+    }
+private:
+    unsigned m_last;
+    unsigned m_value;
+};
+
 // Compositing modes which AGG does not have (as in Blend2D), numbered after
 // AGG's own comp_op_e values.
 enum Agg2DCompOpExtra
@@ -436,6 +457,22 @@ public:
         BlendPinLight   = comp_op_pin_light,
     };
 
+    // What is beyond the edges of an image fill, in the order of Blend2D's
+    // BLExtendMode: the edge pixels (pad), the image repeated (tile) or
+    // mirrored (flip), or a different mode for each axis.
+    enum ImageExtend
+    {
+        ExtendPad,
+        ExtendTile,
+        ExtendFlip,
+        ExtendPadXTileY,
+        ExtendPadXFlipY,
+        ExtendTileXPadY,
+        ExtendTileXFlipY,
+        ExtendFlipXPadY,
+        ExtendFlipXTileY
+    };
+
     enum Direction
     {
         CW, CCW
@@ -468,6 +505,7 @@ public:
         RenderType strokeType, fillType;
         AdaptorType fillGradientAdaptor, lineGradientAdaptor;
         Image imgFill;
+        ImageExtend imgFillExtend;
     };
 
 
@@ -543,7 +581,7 @@ public:
     void fillGradient(RenderType type, double x, double y, double a=0, double b=0, double fdx=0, double fdy=0);
     void lineGradient(RenderType type, double x, double y, double a=0, double b=0, double fdx=0, double fdy=0);
 
-    void fillImage(unsigned char* buf, int width, int height, int stride);
+    void fillImage(unsigned char* buf, int width, int height, int stride, ImageExtend extend = ExtendTile);
 
     void lineWidth(double w);
     double lineWidth(double w) const;
@@ -759,13 +797,14 @@ private:
 
     void addLine(double x1, double y1, double x2, double y2);
     void updateRasterizerGamma();
-    // `tile`: repeat the image beyond its edges (an image fill), else the
-    // edge pixels are extended (a blit).
-    void renderImage(const Image& img, int x1, int y1, int x2, int y2, const double* parl, bool tile=false);
+    // `extend`: what is beyond the edges of the image (a blit extends the
+    // edge pixels; an image fill is repeated by default).
+    void renderImage(const Image& img, int x1, int y1, int x2, int y2, const double* parl, ImageExtend extend=ExtendPad);
 
     agg::rendering_buffer           m_rbuf;
     agg::rendering_buffer           m_rbuf_fill;
     Image                           m_img_fill;
+    ImageExtend                     m_img_fill_extend;
     PixFormat                       m_pixFormat;
     PixFormatComp                   m_pixFormatComp;
     PixFormatPre                    m_pixFormatPre;

@@ -52,6 +52,7 @@ Agg2D::Agg2D() :
     m_rbuf(),
     m_rbuf_fill(),
     m_img_fill(),
+    m_img_fill_extend(ExtendTile),
     m_pixFormat(m_rbuf),
     m_pixFormatComp(m_rbuf),
     m_pixFormatPre(m_rbuf),
@@ -693,8 +694,9 @@ void Agg2D::lineGradient(RenderType type, double x, double y, double a, double b
 
 
 //------------------------------------------------------------------------
-void Agg2D::fillImage(unsigned char* buf, int width, int height, int stride)
+void Agg2D::fillImage(unsigned char* buf, int width, int height, int stride, ImageExtend extend)
 {
+    m_img_fill_extend = extend;
     m_img_fill.attach(buf, width, height, stride);
     m_fillType = Agg2D::RTImage;
     m_hasFill = true;
@@ -1519,11 +1521,12 @@ void Agg2D::drawPath(int flags)
         m_rasterizer.add_path(m_pathTransform);
         if (m_fillType == Agg2D::RTImage)
         {
-            // The image is repeated from the origin of the current coordinates.
+            // The image is at the origin of the current coordinates, and
+            // repeated beyond its edges unless another extend mode is set.
             // NOTE: it used to extend only its edge pixels beyond the image.
             double w = m_img_fill.width(), h = m_img_fill.height();
             double parl[6] = { 0, 0, w, 0, w, h };
-            renderImage(m_img_fill, 0, 0, int(w), int(h), parl, true);
+            renderImage(m_img_fill, 0, 0, int(w), int(h), parl, m_img_fill_extend);
         }
         else if (m_fillType == Agg2D::RTGradientLinear) {
             agg::gradient_x gradientFunction;
@@ -1723,6 +1726,7 @@ void Agg2D::pushState() {
     s.fillGradientAdaptor = m_fillGradientAdaptor;
     s.lineGradientAdaptor = m_lineGradientAdaptor;
     s.imgFill = m_img_fill;
+    s.imgFillExtend = m_img_fill_extend;
     // Pushed only once complete - the copy is taken here.
     m_stateStack.push_back(s);
 }
@@ -1780,6 +1784,7 @@ void Agg2D::popState() {
     m_strokeType = s.strokeType;
     m_fillType = s.fillType;
     m_img_fill = s.imgFill;
+    m_img_fill_extend = s.imgFillExtend;
 }
 
 
@@ -1881,22 +1886,36 @@ public:
     //! JME - this is where the bulk of the changes have taken place.
     template<class BaseRenderer, class Interpolator>
     static void renderImage(Agg2D& gr, const Agg2D::Image& img,
-                            BaseRenderer& renBase, Interpolator& interpolator, bool tile)
+                            BaseRenderer& renBase, Interpolator& interpolator, Agg2D::ImageExtend extend)
     {
 		//! JME - have not quite figured which part of this is not const-correct
 		// hence the cast.
 		Agg2D::Image& imgc = const_cast<Agg2D::Image&>(img);
 		Agg2D::PixFormat img_pixf(imgc.renBuf);
-		if (tile) {
-			// pixels beyond the edges repeat the image
-			agg::image_accessor_wrap<Agg2D::PixFormat, agg::wrap_mode_repeat, agg::wrap_mode_repeat> source(img_pixf);
-			renderImageFrom(gr, source, renBase, interpolator);
+		switch (extend) {
+		case Agg2D::ExtendPad: // pixels beyond the edges are the edge pixels
+			{
+				agg::image_accessor_clone<Agg2D::PixFormat> source(img_pixf);
+				renderImageFrom(gr, source, renBase, interpolator);
+			}
+			break;
+		case Agg2D::ExtendTile:       renderImageWrap<agg::wrap_mode_repeat,  agg::wrap_mode_repeat>(gr, img_pixf, renBase, interpolator); break;
+		case Agg2D::ExtendFlip:       renderImageWrap<agg::wrap_mode_reflect, agg::wrap_mode_reflect>(gr, img_pixf, renBase, interpolator); break;
+		case Agg2D::ExtendPadXTileY:  renderImageWrap<wrap_mode_pad,     agg::wrap_mode_repeat>(gr, img_pixf, renBase, interpolator); break;
+		case Agg2D::ExtendPadXFlipY:  renderImageWrap<wrap_mode_pad,     agg::wrap_mode_reflect>(gr, img_pixf, renBase, interpolator); break;
+		case Agg2D::ExtendTileXPadY:  renderImageWrap<agg::wrap_mode_repeat,  wrap_mode_pad>(gr, img_pixf, renBase, interpolator); break;
+		case Agg2D::ExtendTileXFlipY: renderImageWrap<agg::wrap_mode_repeat,  agg::wrap_mode_reflect>(gr, img_pixf, renBase, interpolator); break;
+		case Agg2D::ExtendFlipXPadY:  renderImageWrap<agg::wrap_mode_reflect, wrap_mode_pad>(gr, img_pixf, renBase, interpolator); break;
+		case Agg2D::ExtendFlipXTileY: renderImageWrap<agg::wrap_mode_reflect, agg::wrap_mode_repeat>(gr, img_pixf, renBase, interpolator); break;
 		}
-		else {
-			// pixels beyond the edges are the edge pixels
-			agg::image_accessor_clone<Agg2D::PixFormat> source(img_pixf);
-			renderImageFrom(gr, source, renBase, interpolator);
-		}
+    }
+
+    template<class WrapX, class WrapY, class BaseRenderer, class Interpolator>
+    static void renderImageWrap(Agg2D& gr, Agg2D::PixFormat& img_pixf,
+                                BaseRenderer& renBase, Interpolator& interpolator)
+    {
+        agg::image_accessor_wrap<Agg2D::PixFormat, WrapX, WrapY> source(img_pixf);
+        renderImageFrom(gr, source, renBase, interpolator);
     }
 
     template<class BaseRenderer, class Interpolator, class img_source_type>
@@ -2013,7 +2032,7 @@ void Agg2D::render(FontRasterizer& ras, FontScanline& sl)
 
 //------------------------------------------------------------------------
 void Agg2D::renderImage(const Image& img, int x1, int y1, int x2, int y2,
-                        const double* parl, bool tile)
+                        const double* parl, ImageExtend extend)
 {
     agg::trans_affine mtx((double)x1,
                           (double)y1,
@@ -2032,11 +2051,11 @@ void Agg2D::renderImage(const Image& img, int x1, int y1, int x2, int y2,
     if(m_blendMode == BlendAlpha)
     {
 		// JME audit -
-        Agg2DRenderer::renderImage(*this,img, m_renBasePre, interpolator, tile);
+        Agg2DRenderer::renderImage(*this,img, m_renBasePre, interpolator, extend);
     }
     else
     {
-        Agg2DRenderer::renderImage(*this,img, m_renBaseCompPre, interpolator, tile);
+        Agg2DRenderer::renderImage(*this,img, m_renBaseCompPre, interpolator, extend);
     }
 }
 

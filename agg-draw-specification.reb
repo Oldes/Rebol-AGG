@@ -21,7 +21,22 @@ fill-pen: [
         tuple!  "RGBA color value"
         logic!  "true=enabled false=disabled"
         none!   "Disabled"
-        image!  "Image pattern, repeated from the origin; with premultiplied alpha (see `premultiply`)"
+        [
+            "Image pattern, from the origin of the current coordinates"
+            image  [image! "With premultiplied alpha (see `premultiply`)"]
+            extend [
+                'pad           "Beyond the edges are the edge pixels"
+                'tile          "Repeated (default)"
+                'flip          "Mirrored"
+                'tile-y        "Repeated vertically, the edge pixels horizontally"
+                'flip-y        "Mirrored vertically, the edge pixels horizontally"
+                'tile-x        "Repeated horizontally, the edge pixels vertically"
+                'tile-x-flip-y "Repeated horizontally, mirrored vertically"
+                'flip-x        "Mirrored horizontally, the edge pixels vertically"
+                'flip-x-tile-y "Mirrored horizontally, repeated vertically"
+                optional
+            ]
+        ]
         [
             "Gradient"
             type   ['linear 'radial 'conic "Gradient type"]

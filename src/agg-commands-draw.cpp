@@ -182,6 +182,19 @@ static const AGG_KEYWORD kw_spread[] = {
     {W_AGG_ARG_REFLECT, Agg2D::AdaptorReflect},
     {0, 0}
 };
+// Beyond the edges of an image fill (as in Blend2D)
+static const AGG_KEYWORD kw_extend[] = {
+    {W_AGG_ARG_PAD,           Agg2D::ExtendPad},
+    {W_AGG_ARG_TILE,          Agg2D::ExtendTile},
+    {W_AGG_ARG_FLIP,          Agg2D::ExtendFlip},
+    {W_AGG_ARG_TILE_Y,        Agg2D::ExtendPadXTileY},
+    {W_AGG_ARG_FLIP_Y,        Agg2D::ExtendPadXFlipY},
+    {W_AGG_ARG_TILE_X,        Agg2D::ExtendTileXPadY},
+    {W_AGG_ARG_TILE_X_FLIP_Y, Agg2D::ExtendTileXFlipY},
+    {W_AGG_ARG_FLIP_X,        Agg2D::ExtendFlipXPadY},
+    {W_AGG_ARG_FLIP_X_TILE_Y, Agg2D::ExtendFlipXTileY},
+    {0, 0}
+};
 static const AGG_KEYWORD kw_text[] = {
     {W_AGG_ARG_VECTORIAL, 1},
     {0, 0}
@@ -319,7 +332,9 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 REBYTE* pixels = ((REBSER*)arg[0].image)->data;
                 int w = arg[0].width;
                 int h = arg[0].height;
-                gc->fillImage(pixels, w, h, w * PixelFormat::pix_width);
+                // the optional extend mode; repeated by default
+                if (!agg_fetch_keyword(cmds, &index, kw_extend, &kw)) kw = Agg2D::ExtendTile;
+                gc->fillImage(pixels, w, h, w * PixelFormat::pix_width, (Agg2D::ImageExtend)kw);
             }
             else goto error;
             break;

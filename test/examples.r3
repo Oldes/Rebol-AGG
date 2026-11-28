@@ -41,6 +41,7 @@ fish:  premultiply load %assets/fish.png
 gnome: premultiply load %assets/gnome.png
 noto:  agg/font %assets/NotoSans-Regular.ttf  ;; a font handle (the file is read once)
 noto-data: read %assets/NotoSans-Regular.ttf   ;; font data
+motif: agg/draw 40x40 [pen off fill linear 255.210.80 230.70.60 0x0 40x0 fill-all fill 40.50.130 triangle 6x6 34x20 6x34 fill 255.255.255 circle 31x8 4]
 text: "The quick brown fox jumps over the lazy dog. 123456780"
 
 grid10x10: agg/draw 20x20 [pen off fill 215.215.215 box 0x0 10x10 box 10x10 20x20]
@@ -811,6 +812,21 @@ examples: [
 		pen red line-width 4
 		scale 50%
 		circle 240x240 200
+	]
+
+	%fill-image-extend [
+		;; the motif starts at the origin, so it is moved into the middle of each box
+		pen 0.0.0 line-width 1
+		font :noto
+		reset-matrix translate 50x35   fill :motif 'pad           box -40x-30 100x92  fill 0.0.0 text -40x112 15 "pad"
+		reset-matrix translate 210x35  fill :motif 'tile          box -40x-30 100x92  fill 0.0.0 text -40x112 15 "tile"
+		reset-matrix translate 370x35  fill :motif 'flip          box -40x-30 100x92  fill 0.0.0 text -40x112 15 "flip"
+		reset-matrix translate 50x190  fill :motif 'tile-x        box -40x-30 100x92  fill 0.0.0 text -40x112 15 "tile-x"
+		reset-matrix translate 210x190 fill :motif 'tile-y        box -40x-30 100x92  fill 0.0.0 text -40x112 15 "tile-y"
+		reset-matrix translate 370x190 fill :motif 'tile-x-flip-y box -40x-30 100x92  fill 0.0.0 text -40x112 15 "tile-x-flip-y"
+		reset-matrix translate 50x345  fill :motif 'flip-x        box -40x-30 100x92  fill 0.0.0 text -40x112 15 "flip-x"
+		reset-matrix translate 210x345 fill :motif 'flip-y        box -40x-30 100x92  fill 0.0.0 text -40x112 15 "flip-y"
+		reset-matrix translate 370x345 fill :motif 'flip-x-tile-y box -40x-30 100x92  fill 0.0.0 text -40x112 15 "flip-x-tile-y"
 	]
 
 	%blend-modes [

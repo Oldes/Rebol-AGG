@@ -1594,6 +1594,57 @@ rb: make image! [2x1 0.0.0]  rb/1: 255.0.0  rb/2: 0.0.255
 	r?: func [t] [t/1 > (t/3 + 128)]  b?: func [t] [t/3 > (t/1 + 128)]
 	all [r? px d 1 2  b? px d 5 2  r? px d 9 2  b? px d 13 2]
 ]
+;; Like in Blend2D, an image fill takes an optional extend mode: what is beyond
+;; the edges of the image - the edge pixels (pad), the image repeated (tile)
+;; or mirrored (flip), or a mode for each axis (the other axis is padded).
+q: make image! [2x2 0.0.0]  q/1: 255.0.0  q/2: 0.255.0  q/3: 0.0.255  q/4: 255.255.255
+quad-fill: func [mode] [draw 8x8 compose [pen off fill q (mode) box 0x0 8x8]]
+red: 255.0.0  green: 0.255.0  blue: 0.0.255  white: 255.255.255
+--test-- "image fill: pad" [
+	d: quad-fill 'pad
+	all [(px d 5 0) == green  (px d 0 5) == blue  (px d 5 5) == white]
+]
+--test-- "image fill: tile" [
+	d: quad-fill 'tile
+	all [(px d 2 0) == red  (px d 3 0) == green  (px d 0 2) == red  (px d 3 3) == white]
+]
+--test-- "image fill: tile is the default" [
+	(quad-fill 'tile) == quad-fill []
+]
+--test-- "image fill: flip" [
+	d: quad-fill 'flip
+	all [(px d 2 0) == green  (px d 3 0) == red  (px d 0 2) == blue  (px d 0 3) == red]
+]
+--test-- "image fill: tile-y" [
+	d: quad-fill 'tile-y
+	all [(px d 5 0) == green  (px d 0 2) == red  (px d 0 3) == blue]
+]
+--test-- "image fill: flip-y" [
+	d: quad-fill 'flip-y
+	all [(px d 5 0) == green  (px d 0 2) == blue  (px d 0 3) == red]
+]
+--test-- "image fill: tile-x" [
+	d: quad-fill 'tile-x
+	all [(px d 2 0) == red  (px d 3 0) == green  (px d 0 5) == blue]
+]
+--test-- "image fill: tile-x-flip-y" [
+	d: quad-fill 'tile-x-flip-y
+	all [(px d 2 0) == red  (px d 0 2) == blue  (px d 0 3) == red]
+]
+--test-- "image fill: flip-x" [
+	d: quad-fill 'flip-x
+	all [(px d 2 0) == green  (px d 3 0) == red  (px d 0 5) == blue]
+]
+--test-- "image fill: flip-x-tile-y" [
+	d: quad-fill 'flip-x-tile-y
+	all [(px d 2 0) == green  (px d 0 2) == red  (px d 0 3) == blue]
+]
+--test-- "image fill: the mode as a word" [
+	(draw 8x8 [pen off fill q flip box 0x0 8x8]) == quad-fill 'flip
+]
+--test-- "push restores the image fill's mode" [
+	(draw 8x8 [pen off fill q pad push [fill q flip] box 0x0 8x8]) == quad-fill 'pad
+]
 --test-- "a blit does not repeat the image" [
 	d: draw 8x2 [clear-all image rb 0x0 4x2]
 	all [255 == pa d 3 0  0 == pa d 4 0]
