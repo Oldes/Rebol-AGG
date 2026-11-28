@@ -229,7 +229,8 @@ box: [
     radius-y     [number! "Vertical corner radius (defaults to radius-x)" optional]
 ]
 
-rect: [
+rect:
+rectangle: [
     "Draw rectangle (optionally rounded)"
     top-left     [pair!  "Top-left corner"]
     size         [pair!  "Width/height"]
@@ -336,6 +337,9 @@ clip: [
 ]
 clear-all: [
     "Clear entire surface to transparent black"
+]
+fill-all: [
+    "Fill the whole image with the current fill (only the fill, never the stroke), ignoring the matrix; within the clip area, in the current blend mode"
 ]
 clear-clip: [
     "Replace the pixels of the clip area with a color, without blending"
