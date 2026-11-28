@@ -39,6 +39,8 @@ texture: load %assets/texture.jpeg
 plan:  premultiply load %assets/Plan31.png
 fish:  premultiply load %assets/fish.png
 gnome: premultiply load %assets/gnome.png
+noto:  agg/font %assets/NotoSans-Regular.ttf  ;; a font handle (the file is read once)
+noto-data: read %assets/NotoSans-Regular.ttf   ;; font data
 text: "The quick brown fox jumps over the lazy dog. 123456780"
 
 grid10x10: agg/draw 20x20 [pen off fill 215.215.215 box 0x0 10x10 box 10x10 20x20]
@@ -788,6 +790,87 @@ examples: [
 		pen red line-width 4
 		scale 50%
 		circle 240x240 200
+	]
+
+	%text-vectorial [
+		;; text drawn like a shape: gradient fill, and a stroke
+		fill :grid10x10 fill-all
+		font :noto
+		line-join 'round
+		fill linear 255.230.90 0 255.110.40 0.6 190.20.90 1 0x90 0x220
+		pen 60.10.50 line-width 8
+		text vectorial 40x220 170 "AGG"
+		fill off
+		pen 30.90.200 line-width 3
+		text vectorial 40x420 170 "Text"
+	]
+
+	%text-rotated [
+		;; the font handle - the file is not read again
+		fill 20.24.40 fill-all
+		font :noto
+		translate 240x240
+		          fill 255.90.90     text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 255.160.70    text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 255.230.90    text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 170.230.90    text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 90.220.140    text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 80.210.220    text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 90.160.255    text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 130.110.255   text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 190.100.240   text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 240.100.200   text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 255.100.140   text 40x10 30 "Rebol/AGG"
+		rotate 30 fill 255.255.255   text 40x10 30 "Rebol/AGG"
+	]
+
+	%text-shadow [
+		;; the font directly from its data
+		fill radial 255.255.255 0 200.215.235 1 240x240 340
+		fill-all
+		font :noto-data
+		fill 0.0.40.60    text 36x276 110 "Shadow"
+		fill linear 90.170.255 0 20.60.160 1 0x170 0x270
+		text 30x270 110 "Shadow"
+		fill 0.0.40.60    text 66x416 60 "from binary!"
+		fill 20.60.160    text 62x412 60 "from binary!"
+	]
+
+	%fill-spread [
+		;; what is beyond the gradient's ends
+		pen 0.0.0 line-width 2
+		fill linear 'pad     255.255.255 47.95.223 180x0 300x0  box 20x20  460x100
+		fill linear 'repeat  255.255.255 47.95.223 180x0 300x0  box 20x120 460x200
+		fill linear 'reflect 255.255.255 47.95.223 180x0 300x0  box 20x220 460x300
+		fill radial 'reflect 255.230.90 190.20.90 240x390 30
+		box 20x320 460x460
+	]
+
+	%pen-gradient [
+		;; gradients work for the pen too
+		fill :grid10x10 fill-all
+		line-width 36 line-cap 'round
+		pen linear 255.60.60 255.200.40 60.200.110 40.120.255 160.60.240 50x0 430x0
+		shape [move 50x200 curve 150x-60 330x340 430x80]
+		line-width 24
+		pen radial 255.255.255 30.60.160 130x350 90x310 90
+		circle 130x350 80
+		pen conic 255.60.60 255.200.40 60.200.110 40.120.255 160.60.240 255.60.60 350x350
+		circle 350x350 80
+	]
+
+	%blend-reset [
+		fill 255.255.255 fill-all
+		pen off
+		blend 'multiply
+		fill 255.90.90   circle 190x190 130
+		fill 90.200.255  circle 290x190 130
+		fill 255.230.80  circle 240x290 130
+		blend none       ;; back to the default (source-over)
+		fill off pen 40.40.40 line-width 4
+		circle 190x190 130
+		circle 290x190 130
+		circle 240x290 130
 	]
 ] ;examples
 
