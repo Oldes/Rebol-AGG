@@ -386,3 +386,15 @@ image: [
         pair!    "Absolute destination image size"
     ]
 ]
+
+brush: [
+    "Stamp an image (a dab), centered, at points along a path - like a brush stroke; through the current matrix, with the current alpha and blend mode"
+    dab     [image! "With premultiplied alpha (see `premultiply`)"]
+    spacing [
+        optional
+        percent! "Distance between the dabs as a part of the dab's width (default 25%)"
+        number!  "Distance between the dabs in user units"
+    ]
+    align   ['align "Dabs rotated with the path's direction (else upright)" optional]
+    path    [block! "Path commands, as in `shape`; the dabs start at the first point of each subpath"]
+]

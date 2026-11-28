@@ -130,6 +130,8 @@ words: [
 		font
 
 		push
+
+		brush    ; an image stamped along a path
 		;- aliases (for compatibility)
 		fill-pen ; alias for `fill`
 	]
@@ -202,6 +204,7 @@ words: [
 		triangle     ; Triangle pointing away from endpoint
 		triangle-in  ; Inner triangle
 		vectorial    ; text drawn like a shape
+		align        ; brush dabs rotated with the path
 	]
 ]
 

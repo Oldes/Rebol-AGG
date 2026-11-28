@@ -41,6 +41,9 @@ fish:  premultiply load %assets/fish.png
 gnome: premultiply load %assets/gnome.png
 noto:  agg/font %assets/NotoSans-Regular.ttf  ;; a font handle (the file is read once)
 noto-data: read %assets/NotoSans-Regular.ttf   ;; font data
+dab-soft: agg/draw 24x24 [clear-all pen off fill radial 30.60.160.255 0 30.60.160.0 1 12x12 12 fill-all]
+dab-arrow: agg/draw 16x8 [clear-all pen off fill 200.40.40 box 0x0 16x8 fill 255.200.40 triangle 0x0 16x4 0x8]
+dab-bristle: agg/draw 6x30 [clear-all pen off fill 20.20.20.90 box 0x0 6x30 fill 20.20.20.160 box 0x2 6x5 box 0x10 6x12 box 0x18 6x23 box 0x26 6x28]
 motif: agg/draw 40x40 [pen off fill linear 255.210.80 230.70.60 0x0 40x0 fill-all fill 40.50.130 triangle 6x6 34x20 6x34 fill 255.255.255 circle 31x8 4]
 text: "The quick brown fox jumps over the lazy dog. 123456780"
 
@@ -827,6 +830,17 @@ examples: [
 		reset-matrix translate 50x345  fill :motif 'flip-x        box -40x-30 100x92  fill 0.0.0 text -40x112 15 "flip-x"
 		reset-matrix translate 210x345 fill :motif 'flip-y        box -40x-30 100x92  fill 0.0.0 text -40x112 15 "flip-y"
 		reset-matrix translate 370x345 fill :motif 'flip-x-tile-y box -40x-30 100x92  fill 0.0.0 text -40x112 15 "flip-x-tile-y"
+	]
+
+	%brush [
+		;; images (dabs) stamped along paths
+		fill 250.245.235 fill-all
+		brush :dab-soft 10% [move 30x80 curve 150x0 300x160 450x60]     ;; soft, dense
+		brush :dab-soft 60% [move 30x160 curve 150x80 300x240 450x140]  ;; soft, sparse
+		brush :dab-arrow 120% 'align [move 30x260 curve 150x180 300x340 450x240]
+		brush :dab-bristle 15% 'align [move 30x360 curve 150x280 300x440 450x340]
+		alpha 50%
+		brush :dab-soft [move 60x440 line 420x440]                      ;; 25% by default
 	]
 
 	%blend-modes [

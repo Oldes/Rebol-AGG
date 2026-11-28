@@ -202,6 +202,10 @@ static const AGG_KEYWORD kw_extend[] = {
     {W_AGG_ARG_FLIP_X_TILE_Y, Agg2D::ExtendFlipXTileY},
     {0, 0}
 };
+static const AGG_KEYWORD kw_brush[] = {
+    {W_AGG_ARG_ALIGN, 1},
+    {0, 0}
+};
 static const AGG_KEYWORD kw_text[] = {
     {W_AGG_ARG_VECTORIAL, 1},
     {0, 0}
@@ -291,6 +295,77 @@ static bool process_gradient(Agg2D *gc, REBSER *cmds, REBCNT &index, int kind, b
     return true;
 error:
     return false;
+}
+
+// The `brush` command: the image (a dab) drawn centered at points along the
+// path, `step` user units apart (from the start of each subpath, so a path of
+// one point gets one dab); rotated with the path when `align` is set.
+#define BRUSH_MAX_DABS 1000000
+static void brush_along(Agg2D *gc, const Agg2D::Image &dab, agg::path_storage &path, double step, bool align) {
+    double w = dab.renBuf.width(), h = dab.renBuf.height();
+    double scale = gc->worldToScreen(1.0);
+    if (scale <= 0) return;
+    // at least half a pixel apart; so is the curve flattened
+    if (step < 0.5 / scale) step = 0.5 / scale;
+
+    agg::conv_curve<agg::path_storage> curve(path);
+    curve.approximation_scale(scale);
+
+    long dabs = 0;
+    double x = 0, y = 0, sx = 0, sy = 0; // the current and the subpath's first point
+    double dist = 0, next = 0;            // along the subpath: so far, and of the next dab
+    bool open = false, drawn = false;     // in a subpath; a segment of it was stamped
+
+    auto stamp = [&](double cx, double cy, double angle) {
+        double c = cos(angle), s = sin(angle);
+        double parl[6];
+        parl[0] = cx - c * w / 2 + s * h / 2;  // top-left
+        parl[1] = cy - s * w / 2 - c * h / 2;
+        parl[2] = parl[0] + c * w;             // top-right
+        parl[3] = parl[1] + s * w;
+        parl[4] = parl[2] - s * h;             // bottom-right
+        parl[5] = parl[3] + c * h;
+        gc->transformImage(dab, parl);
+        dabs++;
+    };
+    auto segment = [&](double x2, double y2) {
+        double dx = x2 - x, dy = y2 - y;
+        double len = sqrt(dx * dx + dy * dy);
+        if (len <= 0) return;
+        double angle = align ? atan2(dy, dx) : 0;
+        while (next <= dist + len && dabs < BRUSH_MAX_DABS) {
+            double t = (next - dist) / len;
+            stamp(x + dx * t, y + dy * t, angle);
+            next += step;
+        }
+        dist += len;
+        x = x2; y = y2;
+        drawn = true;
+    };
+    auto finish = [&]() {
+        if (open && !drawn) stamp(x, y, 0); // a single point
+        open = false;
+    };
+
+    unsigned cmd;
+    double vx, vy;
+    curve.rewind(0);
+    while (!agg::is_stop(cmd = curve.vertex(&vx, &vy)) && dabs < BRUSH_MAX_DABS) {
+        if (agg::is_move_to(cmd)) {
+            finish();
+            x = sx = vx; y = sy = vy;
+            dist = next = 0;
+            open = true; drawn = false;
+        }
+        else if (agg::is_vertex(cmd)) {
+            if (!open) { x = sx = vx; y = sy = vy; dist = next = 0; open = true; drawn = false; }
+            else segment(vx, vy);
+        }
+        else if (agg::is_close(cmd)) {
+            segment(sx, sy);
+        }
+    }
+    finish();
 }
 
 // Returns false when an invalid command stops the evaluation (see the log level).
@@ -1067,7 +1142,32 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             else goto error;
             break;
 
-
+        ///////////////////////////////////////////////////////////////////////////
+        /// Image stamped along a path: brush image [spacing] ['align] path
+        case W_AGG_CMD_BRUSH:
+            RESOLVE_ARG(0);
+            if (type == RXT_IMAGE) {
+                REBYTE* pixels = ((REBSER*)arg[0].image)->data;
+                int w = arg[0].width;
+                int h = arg[0].height;
+                double step = 0.25 * w; // a quarter of the dab's width by default
+                bool align = false;
+                // the optional spacing and alignment, in any order
+                for (;;) {
+                    if (agg_fetch_keyword(cmds, &index, kw_brush, &kw)) { align = true; continue; }
+                    RESOLVE_ARG(1)
+                    if (type == RXT_PERCENT)  step = ARG_DOUBLE(1) * w; // of the dab's width
+                    else if (TYPE_IS_NUMBER) step = ARG_NUMBER(1);       // user units
+                    else break;
+                }
+                if (type != RXT_BLOCK || step <= 0 || w <= 0 || h <= 0) goto error;
+                agg::path_storage path;
+                if (!agg_init_path_from_block(&path, (REBSER*)arg[1].series, arg[1].index)) return false;
+                Agg2D::Image image(pixels, w, h, w * PixelFormat::pix_width);
+                brush_along(gc, image, path, step, align);
+            }
+            else goto error;
+            break;
 
 
         default:

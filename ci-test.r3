@@ -1568,6 +1568,72 @@ premultiply: :agg/premultiply
 ]
 
 ;;=============================================================================
+group "draw: brush"
+;;=============================================================================
+;; An image (a dab) stamped along a path: from its first point, at a spacing in
+;; user units or as a percent of the dab's width (25% by default); rotated with
+;; the path when 'align is used.
+
+dab: make image! [4x4 255.0.0]
+bar: make image! [8x2 255.0.0]   ;; horizontal
+--test-- "brush stamps the dabs at the spacing" [
+	d: draw 104x20 [brush dab 50 [move 2x10 line 102x10]]
+	all [
+		red? px d 2 10    white? px d 27 10
+		red? px d 52 10   white? px d 77 10
+		red? px d 101 10
+	]
+]
+--test-- "brush spacing as a percent of the dab's width" [
+	(draw 104x20 [brush dab 1250% [move 2x10 line 102x10]])
+	== draw 104x20 [brush dab 50 [move 2x10 line 102x10]]
+]
+--test-- "brush spacing is 25% by default" [
+	(draw 104x20 [brush dab [move 2x10 line 102x10]])
+	== draw 104x20 [brush dab 25% [move 2x10 line 102x10]]
+]
+--test-- "brush with a path of one point" [
+	d: draw 20x20 [brush dab [move 10x10]]
+	all [red? px d 10 10  white? px d 15 10]
+]
+--test-- "brush follows curves" [
+	d: draw 60x60 [brush dab 10% [move 5x55 qcurve 5x5 55x5]]
+	all [red? px d 17 17  white? px d 5 5  white? px d 40 40]   ;; the middle, not the control point
+]
+--test-- "brush along a closed path" [
+	d: draw 60x60 [brush dab 10% [move 10x10 line 50x10 line 50x50 close]]
+	red? px d 30 30   ;; on the closing diagonal
+]
+--test-- "brush without 'align keeps the dabs upright" [
+	d: draw 20x40 [brush bar 100 [move 10x10 line 10x30]]
+	all [red? px d 13 10  white? px d 10 13]
+]
+--test-- "brush with 'align rotates the dabs with the path" [
+	d: draw 20x40 [brush bar 100 'align [move 10x10 line 10x30]]
+	all [red? px d 10 13  white? px d 13 10]
+]
+--test-- "brush 'align and the spacing in any order" [
+	(draw 20x40 [brush bar 'align 100 [move 10x10 line 10x30]])
+	== draw 20x40 [brush bar 100 'align [move 10x10 line 10x30]]
+]
+--test-- "brush follows the matrix" [
+	d: draw 40x40 [scale 2 brush dab [move 10x10]]
+	all [red? px d 17 20  red? px d 23 20  white? px d 26 20]   ;; 8 pixels wide
+]
+--test-- "brush path from a word" [
+	stroke: [move 2x10 line 102x10]
+	(draw 104x20 [brush dab 50 stroke]) == draw 104x20 [brush dab 50 [move 2x10 line 102x10]]
+]
+--test-- "brush without a path is skipped" [
+	d: draw 8x8 [brush dab pen off fill 0.0.255 box 0x0 8x8]
+	(px d 4 4) == 0.0.255
+]
+--test-- "brush with no spacing is skipped" [
+	d: draw 8x8 [brush dab 0 [move 4x4] pen off fill 0.0.255 box 0x0 8x8]
+	(px d 4 4) == 0.0.255
+]
+
+;;=============================================================================
 group "draw: images"
 ;;=============================================================================
 
