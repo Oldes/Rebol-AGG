@@ -2008,6 +2008,54 @@ red-bg: [pen off fill 255.0.0 fill-all clip 0x0 4x4]
 ]
 
 ;;=============================================================================
+group "draw: scoped transformations and clip"
+;;=============================================================================
+;; As in Red, a transformation or a clip may be followed by a block: only the
+;; commands in it are drawn with it, in an isolated state (like in `push`).
+
+dot-at: [pen off fill 255.0.0 box 0x0 2x2]
+--test-- "translate with a block" [
+	(draw 16x16 compose/deep [translate 8x8 [(dot-at)] (dot-at)])
+	== draw 16x16 compose/deep [push [translate 8x8 (dot-at)] (dot-at)]
+]
+--test-- "the matrix is restored after the block" [
+	d: draw 16x16 compose/deep [translate 8x8 [] (dot-at)]
+	all [red? px d 1 1  white? px d 9 9]
+]
+--test-- "the state is isolated in the block" [
+	d: draw 16x16 [translate 4x4 [pen off fill 255.0.0] box 8x8 12x12]
+	white? px d 10 10   ;; no fill after the block
+]
+--test-- "scale, rotate, skew and transform with a block" [
+	all [
+		(draw 16x16 compose/deep [scale 2 [(dot-at)]])          == draw 16x16 compose/deep [push [scale 2 (dot-at)]]
+		(draw 16x16 compose/deep [scale 2x3 [(dot-at)]])        == draw 16x16 compose/deep [push [scale 2x3 (dot-at)]]
+		(draw 16x16 compose/deep [rotate 90 8x8 [(dot-at)]])    == draw 16x16 compose/deep [push [rotate 90 8x8 (dot-at)]]
+		(draw 16x16 compose/deep [rotate 45 [(dot-at)]])        == draw 16x16 compose/deep [push [rotate 45 (dot-at)]]
+		(draw 16x16 compose/deep [skew 20 [(dot-at)]])          == draw 16x16 compose/deep [push [skew 20 (dot-at)]]
+		(draw 16x16 compose/deep [transform 30 1 1 4x4 [(dot-at)]]) == draw 16x16 compose/deep [push [transform 30 1 1 4x4 (dot-at)]]
+	]
+]
+--test-- "clip with a block" [
+	d: draw 16x16 [clip 0x0 8x16 [pen off fill 255.0.0 fill-all] pen off fill 0.0.255 box 0x0 16x16]
+	all [(px d 4 8) == 0.0.255  (px d 12 8) == 0.0.255]
+]
+--test-- "clip with a block is limited to it" [
+	d: draw 16x16 [clip 0x0 8x16 [pen off fill 255.0.0 fill-all] pen off fill 0.0.255 box 0x0 16x2]
+	all [red? px d 4 8  white? px d 12 8  (px d 12 1) == 0.0.255]
+]
+--test-- "nested scoped blocks" [
+	(draw 16x16 compose/deep [translate 4x0 [translate 0x4 [(dot-at)] (dot-at)] (dot-at)])
+	== draw 16x16 compose/deep [push [translate 4x0 push [translate 0x4 (dot-at)] (dot-at)] (dot-at)]
+]
+--test-- "a block from a word is not a scope" [
+	;; (only a block written after the command is)
+	b: [box 0x0 2x2]
+	d: draw 16x16 [pen off fill 255.0.0 translate 8x8 b]
+	white? px d 9 9   ;; `b` is not a command, so it is skipped
+]
+
+;;=============================================================================
 group "draw: push"
 ;;=============================================================================
 

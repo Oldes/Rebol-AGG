@@ -303,6 +303,7 @@ quad-by: [
 translate: [
     "Translate coordinate system by offset vector"
     offset [pair! "Translation vector (dx, dy)"]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
 ]
 scale: [
     "Scale coordinate system"
@@ -310,6 +311,7 @@ scale: [
         number! "Uniform scaling (sx=sy)"
         pair!   "Non-uniform scaling (sx, sy)"
     ]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
 ]
 skew: [
     "Apply skew/shear transformation"
@@ -318,11 +320,13 @@ skew: [
         number! "Skew angle sx in degrees (sy is 0)"
     ]
     pivot [pair! "Optional pivot point for skew, in the current coordinates" optional]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
 ]
 rotate: [
     "Apply rotation transformation"
     angle  [number! "Rotation angle in degrees (auto-converted to radians)"]
     center [pair!   "Optional rotation center/pivot, in the current coordinates" optional]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
 ]
 transform: [
     "Apply affine transformation relative to optional center"
@@ -332,6 +336,7 @@ transform: [
     scale-x   [number! "X scale factor"]
     scale-y   [number! "Y scale factor"]
     translate [pair!   "Translation offset"]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
 ]
 
 matrix: [
@@ -358,6 +363,7 @@ clip: [
         none!  "The whole image again (with off; no bottom-right follows)"
     ]
     bottom-right [pair! "Bottom-right clip corner"]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
 ]
 clear: [
     "Make a rectangle transparent (like an eraser), through the matrix and within the clip area; the fill, pen, alpha and blend mode are not used"

@@ -416,46 +416,50 @@ quad-by start segments
 Translate coordinate system by offset vector
 
 ```rebol
-translate offset
+translate offset [commands]
 ```
 
 * `offset` `pair!` Translation vector (dx, dy)
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
 
 ### `scale`
 
 Scale coordinate system
 
 ```rebol
-scale factors
+scale factors [commands]
 ```
 
 * `factors`
   * `number!` Uniform scaling (sx=sy)
   * `pair!` Non-uniform scaling (sx, sy)
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
 
 ### `skew`
 
 Apply skew/shear transformation
 
 ```rebol
-skew angles [pivot]
+skew angles [pivot] [commands]
 ```
 
 * `angles`
   * `pair!` Skew angles sx,sy in degrees
   * `number!` Skew angle sx in degrees (sy is 0)
 * `pivot` *(optional)* `pair!` Optional pivot point for skew, in the current coordinates
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
 
 ### `rotate`
 
 Apply rotation transformation
 
 ```rebol
-rotate angle [center]
+rotate angle [center] [commands]
 ```
 
 * `angle` `number!` Rotation angle in degrees (auto-converted to radians)
 * `center` *(optional)* `pair!` Optional rotation center/pivot, in the current coordinates
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
 
 ### `transform`
 
@@ -464,7 +468,7 @@ Apply affine transformation relative to optional center
 (moves the center to the origin, scales, rotates, and moves it back plus the offset)
 
 ```rebol
-transform [center] rotate scale-x scale-y translate
+transform [center] rotate scale-x scale-y translate [commands]
 ```
 
 * `center` *(optional)* `pair!` Rotation/scale pivot point, in the current coordinates
@@ -472,6 +476,7 @@ transform [center] rotate scale-x scale-y translate
 * `scale-x` `number!` X scale factor
 * `scale-y` `number!` Y scale factor
 * `translate` `pair!` Translation offset
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
 
 ### `matrix`
 
@@ -508,13 +513,14 @@ reset-matrix
 Set rectangular clipping region
 
 ```rebol
-clip top-left bottom-right
+clip top-left bottom-right [commands]
 ```
 
 * `top-left`
   * `pair!` Top-left clip corner
   * `none!` The whole image again (with off; no bottom-right follows)
 * `bottom-right` `pair!` Bottom-right clip corner
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
 
 ### `clear`
 

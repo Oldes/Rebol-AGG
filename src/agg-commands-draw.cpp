@@ -369,6 +369,31 @@ static void brush_along(Agg2D *gc, const Agg2D::Image &dab, agg::path_storage &p
     finish();
 }
 
+static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index);
+
+// The optional block after a transformation or a clip (as in Red): when it
+// is there, the commands in it are drawn with the new matrix (or clip) in an
+// isolated state, like in `push`, and the matrix and clip are restored after
+// it - so the transformation applies only to the block. Returns false when an
+// invalid command stops the evaluation.
+static bool scoped_block(Agg2D *gc, REBSER *cmds, REBCNT *index,
+                         const Agg2D::Transformations &tr, const Agg2D::RectD &clip) {
+    RXIARG blk;
+    bool ok;
+    if (RXT_BLOCK != RL_GET_VALUE(cmds, *index, &blk)) return true; // none
+    (*index)++;
+    gc->pushState();
+    ok = process_draw(gc, (REBSER*)blk.series, blk.index);
+    gc->popState();
+    gc->transformations(tr);
+    gc->clipBox(clip.x1, clip.y1, clip.x2, clip.y2);
+    return ok;
+}
+
+// The matrix and clip before a scoped command, and the check of its block
+#define SCOPE_BEGIN  tr_before = gc->transformations(); clip_before = gc->clipBox();
+#define SCOPE_END    if (!scoped_block(gc, cmds, &index, tr_before, clip_before)) return false;
+
 // Returns false when an invalid command stops the evaluation (see the log level).
 static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
     RXIARG arg[ARG_BUFFER_SIZE];
@@ -380,7 +405,8 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
     double rot, rx, ry, cx, cy, sx, sy, tx, ty;
     REBCNT idx, num, avail;
     int kw; // a keyword's value
-    Agg2D::Transformations tr;
+    Agg2D::Transformations tr, tr_before;
+    Agg2D::RectD clip_before;
     REBSER *ser;
 
 
@@ -842,13 +868,16 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         ///////////////////////////////////////////////////////////////////////////
         /// Translate coordinate system by offset vector
         case W_AGG_CMD_TRANSLATE:
+            SCOPE_BEGIN
             RESOLVE_ARG_PAIR(0)  /// Translation vector (dx, dy)
             gc->pre_translate(ARG_PAIR(0));
+            SCOPE_END
             break;
 
         ///////////////////////////////////////////////////////////////////////////
         /// Scale coordinate system
         case W_AGG_CMD_SCALE:
+            SCOPE_BEGIN
             RESOLVE_ARG(0)
             /// Uniform scaling (sx=sy)
             if (TYPE_IS_NUMBER) {
@@ -859,11 +888,13 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 gc->pre_scale(ARG_PAIR(0));
             }
             else goto error;
+            SCOPE_END
             break;
 
         ///////////////////////////////////////////////////////////////////////////
         /// Apply skew/shear transformation
         case W_AGG_CMD_SKEW:
+            SCOPE_BEGIN
             RESOLVE_NUMBER_OR_PAIR_ARG(0, 0); /// Skew angles sx,sy in degrees
             if (type != RXT_PAIR) doubles[1] = 0; /// a number is the x angle only
             TO_RADIANS(doubles[0]);           /// converted to radians
@@ -880,11 +911,13 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             else {
                 gc->pre_skew(doubles[0], doubles[1]);
             }
+            SCOPE_END
             break;
 
         ///////////////////////////////////////////////////////////////////////////
         /// Apply rotation transformation
         case W_AGG_CMD_ROTATE:
+            SCOPE_BEGIN
             RESOLVE_NUMBER_ARG(0, 0); /// Rotation angle in degrees
             TO_RADIANS(doubles[0]);   /// converted to radians
             RESOLVE_ARG_PAIR_DOUBLES_OPTIONAL(1, 1);
@@ -898,11 +931,13 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             } else {
                 gc->pre_rotate(doubles[0]);              // Rotate
             }
+            SCOPE_END
             break;
 
         ///////////////////////////////////////////////////////////////////////////
         /// Apply affine transformation relative to optional center
         case W_AGG_CMD_TRANSFORM:
+            SCOPE_BEGIN
             RESOLVE_ARG(0); // optional rotation/scale pivot point
             if (type == RXT_PAIR) {
                 cx = ARG_PAIR_X(0);
@@ -919,6 +954,7 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             sy = ARG_NUMBER(3);
             RESOLVE_ARG_PAIR(4);   // Translation offset
             gc->transform(cx, cy, rot, sx, sy, ARG_PAIR(4));
+            SCOPE_END
             break;
 
         ///////////////////////////////////////////////////////////////////////////
@@ -965,6 +1001,7 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         ///////////////////////////////////////////////////////////////////////////
         /// Set rectangular clipping region
         case W_AGG_CMD_CLIP:
+            SCOPE_BEGIN
             RESOLVE_ARG(0)
             /// none or off restores the whole image
             if (TYPE_IS_LOGIC && !ARG_BOOL(0)) {
@@ -975,6 +1012,7 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             RESOLVE_ARG_PAIR(0); /// Top-left clip corner
             RESOLVE_ARG_PAIR(1); /// Bottom-right clip corner
             gc->clipBox(ARG_PAIR(0), ARG_PAIR(1));
+            SCOPE_END
             break;
 
         ///////////////////////////////////////////////////////////////////////////
