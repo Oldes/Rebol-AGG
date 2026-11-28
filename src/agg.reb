@@ -44,10 +44,20 @@ c-header: {
 extern REBCNT Handle_AGGFontFace;
 
 // The data of a font handle: a copy of the font file, which FreeType reads
-// the face from (it must stay alive while the face is in use).
+// the face from (it must stay alive while the face is in use), and the info
+// read from the face when the handle was made. The file it was read from
+// (if any) is kept in the handle's series, as a Rebol value.
 typedef struct {
 	REBYTE *data;
 	REBCNT  size;
+	char    family[64];
+	char    style[64];
+	REBINT  glyphs;
+	REBINT  units_per_em;
+	REBINT  ascender;
+	REBINT  descender;
+	REBINT  height;
+	REBFLG  fixed_width;
 } AGG_FONT_FACE;
 }
 
@@ -215,8 +225,17 @@ words: [
 handles: [
 	font-face: [
 		"AGG font face (AGGFontFace)"
-		;NAME  GET       SET   DESCRIPTION
-		size   integer!  none  "Size of the font data in bytes"
+		;NAME         GET           SET   DESCRIPTION
+		family        string!       none  "Family name (like Noto Sans)"
+		style         string!       none  "Style name (like Regular or Bold Italic)"
+		file          [file! none!] none  "File the font was read from"
+		size          integer!      none  "Size of the font data in bytes"
+		glyphs        integer!      none  "Number of glyphs"
+		units-per-em  integer!      none  "Font units per EM square (the units of the metrics below)"
+		ascender      integer!      none  "Height above the baseline, in font units"
+		descender     integer!      none  "Depth below the baseline (negative), in font units"
+		height        integer!      none  "Distance between two baselines, in font units"
+		fixed-width   logic!        none  "Whether all glyphs have the same width"
 	]
 ]
 

@@ -1418,6 +1418,34 @@ either test-font [
 	--test-- "a font handle's size" [
 		h/size == length? read test-font
 	]
+	--test-- "a font handle's names" [
+		all [string? h/family  not empty? h/family  string? h/style  not empty? h/style]
+	]
+	--test-- "a font handle's file" [
+		all [h/file == test-font  none? h2/file]   ;; h2 is from the data
+	]
+	--test-- "a font handle's metrics" [
+		all [
+			h/glyphs > 0
+			h/units-per-em > 0
+			h/ascender > 0
+			h/descender <= 0
+			h/height >= (h/ascender - h/descender)
+			logic? h/fixed-width
+		]
+	]
+	--test-- "a font handle from the data has the same info" [
+		all [
+			h/family == h2/family  h/style == h2/style
+			h/glyphs == h2/glyphs  h/height == h2/height
+		]
+	]
+	--test-- "a font handle molds with its names" [
+		to logic! find mold h ajoin [h/family " " h/style]
+	]
+	--test-- "a font handle's fields are read-only" [
+		error? try [h/family: "x"]
+	]
 	--test-- "a font handle used many times" [
 		loop 20 [draw 60x40 compose [font (h) text 5x32 30 "Hg"]]
 		ref == draw 60x40 compose [font (h) text 5x32 30 "Hg" font (h)]
