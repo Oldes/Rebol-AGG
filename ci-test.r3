@@ -30,9 +30,6 @@ system/options/log/rebol: 4
 ;; every test below meaningless.
 try [system/modules/agg: none]
 
-;; The current directory is where a local build puts the extension.
-system/options/modules: what-dir
-
 if CI?: any [
 	"true" = get-env "CI"
 	"true" = get-env "GITHUB_ACTIONS"
@@ -43,7 +40,7 @@ if CI?: any [
 	;; configure modules location for the CI test
 	system/options/modules: dirize to-rebol-file any [
 		get-env 'REBOL_MODULES_DIR
-		what-dir
+		system/options/modules
 	]
 ]
 
@@ -454,6 +451,22 @@ group "draw: the matrix"
 	a: draw 16x16 [translate 8x8 transform 90 2 1 0x0 pen off fill 255.0.0 box 0x0 2x2]
 	b: draw 16x16 [translate 8x8 transform 0x0 90 2 1 0x0 pen off fill 255.0.0 box 0x0 2x2]
 	a == b
+]
+;; Each transform works in the current coordinates - the ones the following
+;; commands are drawn in - like in SVG, Canvas or PostScript. So a block keeps
+;; its shape under any transform set before it.
+--test-- "translate after scale is in the scaled units" [
+	d: draw 16x16 [clear-all scale 2 translate 4x0 pen off fill 255.0.0 box 0x0 2x2]
+	all [(px d 9 1) == 255.0.0  0 == pa d 5 1]
+]
+--test-- "scale after translate keeps the translation" [
+	d: draw 16x16 [clear-all translate 4x0 scale 2 pen off fill 255.0.0 box 0x0 2x2]
+	all [(px d 5 1) == 255.0.0  (px d 7 3) == 255.0.0  0 == pa d 9 1]
+]
+--test-- "a rotate pivot is in the current coordinates" [
+	;; 0x0..2x2 turned around (2, 2) is 2x2..4x4, scaled to 4x4..8x8
+	d: draw 16x16 [clear-all scale 2 rotate 180 2x2 pen off fill 255.0.0 box 0x0 2x2]
+	all [(px d 6 6) == 255.0.0  0 == pa d 1 1]
 ]
 ;; A pivot is a point in the current coordinates, like everything else.
 ;; NOTE: the pivot forms used to be applied after the current matrix - in
@@ -1219,6 +1232,27 @@ half: make image! reduce [2x2 255.0.0.128]   ;; straight alpha
 	b: draw 4x4 [image pre 0x0]
 	a == b
 ]
+;; NOTE: an image at a position only used to be copied 1:1 at the transformed
+;; position, so the matrix moved it but did not scale, rotate or skew it.
+red8: make image! [8x8 255.0.0]
+--test-- "an image follows the scale" [
+	d: draw 16x16 [scale 0.5 image red8 0x0]
+	all [red? px d 2 2  white? px d 6 6]
+]
+--test-- "an image at a position follows the scale like a sized one" [
+	(draw 16x16 [scale 0.5 translate 4x4 image red8 0x0])
+	== (draw 16x16 [scale 0.5 translate 4x4 image red8 0x0 8x8])
+]
+--test-- "an image follows the rotation" [
+	d: draw 16x16 [rotate 90 8x8 image red8 0x0]
+	;; the top left quarter turns into the top right one
+	all [red? px d 12 4  white? px d 4 4]
+]
+--test-- "an image is still exact under a translation" [
+	d: draw 16x16 [clear-all translate 4x4 image red8 0x0]
+	all [(px d 4 4) == 255.0.0  255 == pa d 4 4  (px d 11 11) == 255.0.0  255 == pa d 11 11  0 == pa d 12 12  0 == pa d 3 3]
+]
+
 ;; NOTE: an unscaled blit used to be blended twice - once always and once
 ;; more in the chosen blend mode - so a translucent image came out too strong.
 --test-- "a translucent image is blended once" [

@@ -340,7 +340,7 @@ shape: [
 
 ;- Image -----------------------------------------------------------------------
 image: [
-    "Blit image at position or scaled to destination rect"
+    "Draw an image at its size, or scaled, through the current matrix"
     img      [image! "Source image, with premultiplied alpha (see `premultiply`)"]
     position [pair!  "Top-left destination position"]
     scale [

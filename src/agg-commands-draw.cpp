@@ -963,7 +963,20 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                     gc->transformImage(image, 0,0,w,h, dstX1, dstY1, dstX2, dstY2);
                     index++;
                 } else {
-                    gc->blendImage(image, ARG_PAIR(1), (int)(gc->masterAlpha()*255)); // position only
+                    // Position only: the image's own size, through the whole
+                    // matrix. Under a plain translation it is copied exactly.
+                    // NOTE: it used to be copied 1:1 at the transformed
+                    // position under any matrix, so it was never scaled,
+                    // rotated or skewed.
+                    Agg2D::Transformations tr = gc->transformations();
+                    if (tr.affineMatrix[0] == 1.0 && tr.affineMatrix[1] == 0.0 &&
+                        tr.affineMatrix[2] == 0.0 && tr.affineMatrix[3] == 1.0) {
+                        gc->blendImage(image, ARG_PAIR(1), (int)(gc->masterAlpha()*255));
+                    }
+                    else {
+                        gc->transformImage(image, 0, 0, w, h,
+                            ARG_PAIR_X(1), ARG_PAIR_Y(1), ARG_PAIR_X(1) + w, ARG_PAIR_Y(1) + h);
+                    }
                 }
             }
             else goto error;
