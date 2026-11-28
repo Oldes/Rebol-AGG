@@ -1091,7 +1091,7 @@ void Agg2D::textHints(bool hints)
 
 
 //------------------------------------------------------------------------
-void Agg2D::text(double x, double y, const char* str, bool roundOff, double ddx, double ddy)
+void Agg2D::text(double x, double y, const char* str, bool roundOff, double ddx, double ddy, bool vectorial)
 {
    double dx = 0.0;
    double dy = 0.0;
@@ -1164,13 +1164,17 @@ void Agg2D::text(double x, double y, const char* str, bool roundOff, double ddx,
                 m_path.remove_all();
                 //m_path.add_path(tr, 0, false);
 				m_path.concat_path(tr,0); // JME
-                // Like in Blend2D: filled with the current fill even when the
-                // filling is off, and never stroked.
-                // NOTE: it used to be filled and stroked like any shape.
-                bool hasFill = m_hasFill;
-                m_hasFill = true;
-                drawPath(FillFlag);
-                m_hasFill = hasFill;
+                if (vectorial) {
+                    drawPath(FillAndStrokeFlag); // like any shape
+                }
+                else {
+                    // Like in Blend2D: filled with the current fill even when
+                    // the filling is off, and not stroked.
+                    bool hasFill = m_hasFill;
+                    m_hasFill = true;
+                    drawPath(FillFlag);
+                    m_hasFill = hasFill;
+                }
             }
 
             if(glyph->data_type == agg::glyph_data_gray8)

@@ -1208,6 +1208,25 @@ either test-font [
 		;; the left stem is redder than the right one
 		(first px d 8 20) > (first px d 22 20)
 	]
+	;; `text vectorial` draws the glyphs like any shape: filled when the fill
+	;; is on, stroked when the pen is on (as in Rebol 2 draw).
+	txv: func [code /lit] [
+		draw 60x40 compose [(code) font (test-font) text (either lit [to lit-word! 'vectorial]['vectorial]) 5x32 30 "H"]
+	]
+	has-red?: func [img /local r] [r: false  foreach p img [if red? p [r: true break]]  r]
+	--test-- "text vectorial is stroked by the pen" [
+		has-red? txv [pen 255.0.0 line-width 3 fill 0.0.0]
+	]
+	--test-- "text vectorial is not filled when the filling is off" [
+		;; only the outline: less ink than the filled text
+		(ink txv [pen 0.0.0 line-width 1 fill off]) < (ink tx [pen off fill 0.0.0])
+	]
+	--test-- "text vectorial without a pen is the plain text" [
+		(txv [pen off fill 0.0.0]) == (tx [pen off fill 0.0.0])
+	]
+	--test-- "text vectorial as a lit-word" [
+		(txv/lit [pen 255.0.0 line-width 3 fill 0.0.0]) == (txv [pen 255.0.0 line-width 3 fill 0.0.0])
+	]
 	--test-- "fill on uses black before any color" [
 		is? (px draw 8x8 [pen off fill on box 0x0 8x8] 4 4) 0.0.0
 	]

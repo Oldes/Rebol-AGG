@@ -477,7 +477,10 @@ public:
     bool   textHints() const;
     void   textHints(bool hints);
     double textWidth(const char* str);
-    void   text(double x, double y, const char* str, bool roundOff=false, double dx=0.0, double dy=0.0);
+    // `vectorial`: the glyphs are drawn like any shape (filled when the fill
+    // is on, stroked when the pen is on); else only filled, with the current
+    // fill even when the filling is off.
+    void   text(double x, double y, const char* str, bool roundOff=false, double dx=0.0, double dy=0.0, bool vectorial=false);
 
     // Path commands
     //-----------------------

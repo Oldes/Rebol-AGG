@@ -191,6 +191,7 @@ words: [
 		round-in     ; Inner circular semicircle
 		triangle     ; Triangle pointing away from endpoint
 		triangle-in  ; Inner triangle
+		vectorial    ; text drawn like a shape
 	]
 ]
 

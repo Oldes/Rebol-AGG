@@ -331,6 +331,10 @@ font: [
 ]
 text: [
     "Draw text at position with optional height, filled with the current fill (black at first, also when the filling is off) and not stroked; invalid without a font (see `font`)"
+    mode [
+        'vectorial "Drawn like a shape instead: filled when the fill is on, stroked when the pen is on"
+        optional
+    ]
     position [pair! "X/Y coordinates"]
     height [number! "Font height in pixels" optional]
     content [string! "Text to render"]

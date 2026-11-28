@@ -176,6 +176,10 @@ static const AGG_KEYWORD kw_spread[] = {
     {W_AGG_ARG_REFLECT, Agg2D::AdaptorReflect},
     {0, 0}
 };
+static const AGG_KEYWORD kw_text[] = {
+    {W_AGG_ARG_VECTORIAL, 1},
+    {0, 0}
+};
 static const AGG_KEYWORD kw_arc[] = {
     {W_AGG_ARG_OPEN,   Agg2D::ArcOpen},
     {W_AGG_ARG_PIE,    Agg2D::ArcPie},
@@ -909,6 +913,8 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         ///////////////////////////////////////////////////////////////////////////
         /// Draw text at position with optional height
         case W_AGG_CMD_TEXT:
+            /// Optional mode: vectorial = drawn like a shape (Rebol 2 draw)
+            if (!agg_fetch_keyword(cmds, &index, kw_text, &kw)) kw = 0;
             RESOLVE_ARG_PAIR(0) /// X/Y coordinates
             RESOLVE_ARG(1)      /// Font height in pixels
             if (TYPE_IS_NUMBER) {
@@ -922,7 +928,7 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 // NOTE: it used to be drawn from the head of its series.
                 REBSER *str = (REBSER*)RL_MAKE_STRING(64, FALSE);
                 if (RL_FORM_VALUE(str, arg[2], RXT_STRING, 0, 0) < 0) goto error;
-                gc->text(ARG_PAIR(0), SERIES_TEXT(str));
+                gc->text(ARG_PAIR(0), SERIES_TEXT(str), false, 0.0, 0.0, kw == 1);
             }
             else goto error;
             break;
