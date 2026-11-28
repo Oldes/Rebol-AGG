@@ -2056,6 +2056,37 @@ dot-at: [pen off fill 255.0.0 box 0x0 2x2]
 ]
 
 ;;=============================================================================
+group "draw: blocks and set-words between commands"
+;;=============================================================================
+;; As in Red: a block is drawn as if its commands were in its place (the state
+;; is not isolated), and a set-word is skipped.
+
+--test-- "a block between commands" [
+	(draw 16x16 [pen off [fill 255.0.0 box 0x0 8x8] box 8x8 16x16])
+	== draw 16x16 [pen off fill 255.0.0 box 0x0 8x8 box 8x8 16x16]
+]
+--test-- "a block does not isolate the state" [
+	d: draw 16x16 [[pen off fill 255.0.0] box 4x4 12x12]
+	red? px d 8 8
+]
+--test-- "nested and empty blocks" [
+	(draw 16x16 [[] pen off [[fill 255.0.0] [] [box 0x0 8x8]]])
+	== draw 16x16 [pen off fill 255.0.0 box 0x0 8x8]
+]
+--test-- "a block of commands from compose" [
+	cmds: [fill 255.0.0 box 0x0 8x8]
+	(draw 16x16 compose/only [pen off (cmds)]) == draw 16x16 [pen off fill 255.0.0 box 0x0 8x8]
+]
+--test-- "set-words are skipped" [
+	(draw 16x16 [start: pen off fill 255.0.0 here: box 0x0 8x8 end:])
+	== draw 16x16 [pen off fill 255.0.0 box 0x0 8x8]
+]
+--test-- "a block argument is still taken by its command" [
+	(draw 16x16 [pen off fill 255.0.0 shape [move 0x0 line 8x0 8x8 close]])
+	== draw 16x16 [pen off fill 255.0.0 polygon 0x0 8x0 8x8]
+]
+
+;;=============================================================================
 group "draw: push"
 ;;=============================================================================
 

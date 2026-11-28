@@ -50,6 +50,8 @@ An invalid command (an unknown word, or arguments which do not fit) is skipped, 
 
 A keyword argument (written here as 'word) is a word or a lit-word: `butt` and `'butt` are the same. It is recognized before it would be evaluated, so a native or a variable named the same does not hide it. A word whose value is a keyword is also taken as that keyword; a get-word is always just its value. A word which is not a keyword valid at that position makes the command skipped.
 
+Between the commands there may be blocks and set-words (as in Red): a block is drawn as if its commands were written in its place (the state is not isolated, unlike in `push`), and a set-word only marks a position in the block, so it is skipped.
+
 ## State Attributes (setup before drawing)
 
 ### `fill` / `fill-pen`

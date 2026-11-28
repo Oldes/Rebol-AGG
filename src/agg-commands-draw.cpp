@@ -412,6 +412,16 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
     //printf("index: %u, tail: %u\n", index, cmds->tail);
     while (index < cmds->tail) {
+        // Between the commands (as in Red): a block is drawn as if its
+        // commands were here (the state is not isolated, unlike in `push`),
+        // and a set-word only marks a position in the block, so it is skipped.
+        type = RL_GET_VALUE(cmds, index, &arg[0]);
+        if (type == RXT_SET_WORD) { index++; continue; }
+        if (type == RXT_BLOCK) {
+            index++;
+            if (!process_draw(gc, (REBSER*)arg[0].series, arg[0].index)) return false;
+            continue;
+        }
         if (!agg_fetch_word(cmds, index++, Agg_cmd_words, &cmd)) {
             cmd = 0;         // not a command
             cmd_pos = index; // resume right after the value which is not one
