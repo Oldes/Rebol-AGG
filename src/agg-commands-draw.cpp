@@ -599,8 +599,13 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             break;
 
         ///////////////////////////////////////////////////////////////////////////
-        /// Draw cubic Bézier spline (moveTo + cubicCurveTo segments)
+        /// Draw Bézier spline from the start point: cubic segments (3 pairs:
+        /// control1 control2 end), or quadratic ones (2 pairs: control end);
+        /// with -by relative to each segment's start
         case W_AGG_CMD_CUBIC:
+        case W_AGG_CMD_CUBIC_BY:
+        case W_AGG_CMD_QUAD:
+        case W_AGG_CMD_QUAD_BY:
             gc->resetPath();
             RESOLVE_ARG(0)
             /// Initial position (moveTo)
@@ -608,11 +613,19 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 gc->moveTo(ARG_PAIR(0));
             }
             else goto error;
-            /// Sets of 3 pairs per cubic segment: control1 control2 end
-            /// Sequential cubic Bézier segments
-            while (FETCH_3_PAIRS(cmds, index, arg[1], arg[2], arg[3])) {
-                gc->cubicCurveTo(ARG_PAIR(1), ARG_PAIR(2), ARG_PAIR(3));
-                index += 3;
+            if (cmd == W_AGG_CMD_CUBIC || cmd == W_AGG_CMD_CUBIC_BY) {
+                while (FETCH_3_PAIRS(cmds, index, arg[1], arg[2], arg[3])) {
+                    if (cmd == W_AGG_CMD_CUBIC) gc->cubicCurveTo (ARG_PAIR(1), ARG_PAIR(2), ARG_PAIR(3));
+                    else                        gc->cubicCurveRel(ARG_PAIR(1), ARG_PAIR(2), ARG_PAIR(3));
+                    index += 3;
+                }
+            }
+            else {
+                while (FETCH_2_PAIRS(cmds, index, arg[1], arg[2])) {
+                    if (cmd == W_AGG_CMD_QUAD) gc->quadricCurveTo (ARG_PAIR(1), ARG_PAIR(2));
+                    else                       gc->quadricCurveRel(ARG_PAIR(1), ARG_PAIR(2));
+                    index += 2;
+                }
             }
             gc->drawPath(Agg2D::FillAndStrokeFlag);
             break;

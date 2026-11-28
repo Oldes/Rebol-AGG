@@ -649,6 +649,30 @@ examples: [
 		point-size 16 point 0x240 240x240 480x240
 	]
 
+	%quad [
+		;; quadratic Bézier splines: control end, control end...
+		line-width 8 line-join 'round line-cap 'round
+		pen red    quad 40x200 120x40 200x200 280x360 360x200
+		;; the same shape, each segment relative to its start
+		pen blue   quad-by 40x300 80x-160 160x0 80x160 160x0
+		;; control points
+		pen 0.0.0.100 line-width 2
+		line 40x200 120x40 200x200 280x360 360x200
+		pen off fill 0.0.200.200
+		point-size 14 point 40x200 120x40 200x200 280x360 360x200
+	]
+
+	%cubic-by [
+		;; cubic Bézier spline, each segment relative to its start
+		line-width 8 line-join 'round line-cap 'round
+		pen red cubic-by 40x240 40x-200 160x-200 200x0  40x200 160x200 200x0
+		pen 0.0.0.100 line-width 2
+		line 40x240 80x40 200x40 240x240
+		line 240x240 280x440 400x440 440x240
+		pen off fill 0.0.200.200
+		point-size 14 point 40x240 80x40 200x40 240x240 280x440 400x440 440x240
+	]
+
 	%shape-pentagram [
 		translate 240x240
 		pen green fill off line-width 6

@@ -374,6 +374,39 @@ dot: func [size] [draw 16x16 compose [pen off fill 255.0.0 point-size (size) poi
 	all [a == b  a == c  red? px a 8 6]
 ]
 
+;; Bézier splines from a start point: cubic (control1 control2 end) or quad
+;; (control end) segments; with -by, relative to each segment's start.
+curves: func [spec] [draw 20x20 compose [fill off pen 255.0.0 line-width 2 (spec)]]
+--test-- "cubic is the path's curve" [
+	(curves [cubic 2x18 2x2 18x2 18x18]) == curves [shape [move 2x18 curve 2x2 18x2 18x18]]
+]
+--test-- "quad is the path's qcurve" [
+	a: curves [quad 2x18 10x2 18x18]
+	all [
+		a == curves [shape [move 2x18 qcurve 10x2 18x18]]
+		a <> curves [cubic 2x18 10x2 10x2 18x18]   ;; (not the same curve)
+		red? px a 10 10
+	]
+]
+--test-- "quad with several segments" [
+	(curves [quad 2x10 6x2 10x10 14x18 18x10])
+	== curves [shape [move 2x10 qcurve 6x2 10x10 14x18 18x10]]
+]
+--test-- "cubic-by is relative to each segment's start" [
+	(curves [cubic-by 2x18 0x-16 16x-16 16x0]) == curves [cubic 2x18 2x2 18x2 18x18]
+]
+--test-- "cubic-by with several segments" [
+	(curves [cubic-by 2x10 0x-8 8x-8 8x0  0x8 8x8 8x0])
+	== curves [cubic 2x10 2x2 10x2 10x10 10x18 18x18 18x10]
+]
+--test-- "quad-by is relative to each segment's start" [
+	(curves [quad-by 2x10 4x-8 8x0 4x8 8x0]) == curves [quad 2x10 6x2 10x10 14x18 18x10]
+]
+--test-- "quad and quad-by fill" [
+	d: draw 20x20 [pen off fill 255.0.0 quad-by 2x18 8x-16 16x0]
+	all [red? px d 10 14  white? px d 10 2]
+]
+
 ;;=============================================================================
 group "draw: colors"
 ;;=============================================================================
