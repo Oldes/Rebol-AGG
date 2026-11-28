@@ -1171,6 +1171,12 @@ either test-font [
 		change-dir dir
 		n == text-ink test-font
 	]
+	;; NOTE: the text used to be drawn from the head of its string.
+	--test-- "a text at its position" [
+		a: draw 80x40 compose [pen off fill 0.0.0 font (test-font) text 5x30 24 "AB"]
+		b: draw 80x40 compose [pen off fill 0.0.0 font (test-font) text 5x30 24 (next "XAB")]
+		a == b
+	]
 	--test-- "a font as a local path string at its position" [
 		(text-ink test-font) == (text-ink next join "X" to-local-file test-font)
 	]

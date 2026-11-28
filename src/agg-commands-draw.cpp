@@ -917,7 +917,11 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             else {index--;} // revert optional
             RESOLVE_ARG(2)      /// Text to render
             if (type == RXT_STRING) {
-                gc->text(ARG_PAIR(0), SERIES_TEXT((REBSER*)arg[2].series));
+                // Formed from its position, as UTF-8.
+                // NOTE: it used to be drawn from the head of its series.
+                REBSER *str = (REBSER*)RL_MAKE_STRING(64, FALSE);
+                if (RL_FORM_VALUE(str, arg[2], RXT_STRING, 0, 0) < 0) goto error;
+                gc->text(ARG_PAIR(0), SERIES_TEXT(str));
             }
             else goto error;
             break;
