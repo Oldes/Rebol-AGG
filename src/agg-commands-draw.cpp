@@ -246,8 +246,20 @@ static bool process_gradient(Agg2D *gc, REBSER *cmds, REBCNT &index, int kind, b
         }
         break;
     case Agg2D::RTGradientConic:
-        if (line) gc->lineGradient(Agg2D::RTGradientConic, ARG_PAIR(0));
-        else      gc->fillGradient(Agg2D::RTGradientConic, ARG_PAIR(0));
+        {
+            // the optional start angle (radians) and repeat count (as in Blend2D)
+            double angle = 0, repeat = 1;
+            RESOLVE_ARG(1)
+            if (TYPE_IS_NUMBER) {
+                angle = ARG_NUMBER(1);
+                RESOLVE_ARG(1)
+                if (TYPE_IS_NUMBER) repeat = ARG_NUMBER(1);
+                else index--;
+            }
+            else index--;
+            if (line) gc->lineGradient(Agg2D::RTGradientConic, ARG_PAIR(0), angle, repeat);
+            else      gc->fillGradient(Agg2D::RTGradientConic, ARG_PAIR(0), angle, repeat);
+        }
         break;
     }
     return true;

@@ -103,6 +103,8 @@ Agg2D::Agg2D() :
     m_lineGradientD2(100.0),
     m_fillGradientFocus(0.0, 0.0),
     m_lineGradientFocus(0.0, 0.0),
+    m_fillGradientRepeat(1.0),
+    m_lineGradientRepeat(1.0),
 
     m_textAngle(0.0),
     m_textAlignX(AlignLeft),
@@ -611,11 +613,12 @@ void Agg2D::lineGradientAdaptor(AdaptorType type)
 // goes through the current transformation exactly like they do.
 void Agg2D::gradientSetup(RenderType type, double x, double y, double a, double b,
                           double fdx, double fdy, agg::trans_affine& mtx,
-                          double& d1, double& d2, agg::point_d& focus) const
+                          double& d1, double& d2, agg::point_d& focus, double& repeat) const
 {
     mtx.reset();
     d1 = 0;
     focus.x = focus.y = 0;
+    repeat = 1.0;
     switch (type) {
     case RTGradientLinear:
         {
@@ -656,11 +659,14 @@ void Agg2D::gradientSetup(RenderType type, double x, double y, double a, double 
         }
     case RTGradientConic:
         {
-            // Centered at (x, y), starting on the x axis. Only the angle
+            // Centered at (x, y), starting at the angle `a` (radians), and
+            // repeated `b` times (once when not positive). Only the angle
             // matters, so the range is just large enough for the resolution.
+            mtx *= agg::trans_affine_rotation(a);
             mtx *= agg::trans_affine_translation(x, y);
             mtx *= m_transform;
-            d2 = 1000;
+            d2 = 4096;
+            repeat = (b > 0) ? b : 1.0;
             break;
         }
     default:
@@ -672,7 +678,7 @@ void Agg2D::gradientSetup(RenderType type, double x, double y, double a, double 
 //------------------------------------------------------------------------
 void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b, double fdx, double fdy)
 {
-    gradientSetup(type, x, y, a, b, fdx, fdy, m_fillGradientMatrix, m_fillGradientD1, m_fillGradientD2, m_fillGradientFocus);
+    gradientSetup(type, x, y, a, b, fdx, fdy, m_fillGradientMatrix, m_fillGradientD1, m_fillGradientD2, m_fillGradientFocus, m_fillGradientRepeat);
     m_fillType = type;
     m_hasFill = true;
 }
@@ -680,7 +686,7 @@ void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b
 //------------------------------------------------------------------------
 void Agg2D::lineGradient(RenderType type, double x, double y, double a, double b, double fdx, double fdy)
 {
-    gradientSetup(type, x, y, a, b, fdx, fdy, m_lineGradientMatrix, m_lineGradientD1, m_lineGradientD2, m_lineGradientFocus);
+    gradientSetup(type, x, y, a, b, fdx, fdy, m_lineGradientMatrix, m_lineGradientD1, m_lineGradientD2, m_lineGradientFocus, m_lineGradientRepeat);
     m_strokeType = type;
     m_hasStroke = true;
 }
@@ -1560,20 +1566,20 @@ void Agg2D::drawPath(int flags)
             }
         }
         else if (m_fillType == Agg2D::RTGradientConic) {
-            agg::gradient_conic gradientFunction;
+            gradient_conic_turn gradientFunction(m_fillGradientRepeat);
             switch(m_fillGradientAdaptor) {
                 case Agg2D::AdaptorPad:
                     drawGradient(gradientFunction);
                     break;
                 case Agg2D::AdaptorRepeat:
                 {
-                    agg::gradient_repeat_adaptor<agg::gradient_conic> gfrepeat(gradientFunction);
+                    agg::gradient_repeat_adaptor<gradient_conic_turn> gfrepeat(gradientFunction);
                     drawGradient(gfrepeat);
                     break;
                 }
                 case Agg2D::AdaptorReflect:
                 {
-                    agg::gradient_reflect_adaptor<agg::gradient_conic> gfreflect(gradientFunction);
+                    agg::gradient_reflect_adaptor<gradient_conic_turn> gfreflect(gradientFunction);
                     drawGradient(gfreflect);
                     break;
                 }
@@ -1631,20 +1637,20 @@ void Agg2D::drawPath(int flags)
             }
         }
         else if (m_strokeType == Agg2D::RTGradientConic) {
-            agg::gradient_conic gradientFunction;
+            gradient_conic_turn gradientFunction(m_lineGradientRepeat);
             switch(m_lineGradientAdaptor) {
                 case Agg2D::AdaptorPad:
                     drawGradient(gradientFunction, false);
                     break;
                 case Agg2D::AdaptorRepeat:
                 {
-                    agg::gradient_repeat_adaptor<agg::gradient_conic> gfrepeat(gradientFunction);
+                    agg::gradient_repeat_adaptor<gradient_conic_turn> gfrepeat(gradientFunction);
                     drawGradient(gfrepeat, false);
                     break;
                 }
                 case Agg2D::AdaptorReflect:
                 {
-                    agg::gradient_reflect_adaptor<agg::gradient_conic> gfreflect(gradientFunction);
+                    agg::gradient_reflect_adaptor<gradient_conic_turn> gfreflect(gradientFunction);
                     drawGradient(gfreflect, false);
                     break;
                 }
@@ -1703,6 +1709,8 @@ void Agg2D::pushState() {
     s.lineGradientD2 = m_lineGradientD2;
     s.fillGradientFocus = m_fillGradientFocus;
     s.lineGradientFocus = m_lineGradientFocus;
+    s.fillGradientRepeat = m_fillGradientRepeat;
+    s.lineGradientRepeat = m_lineGradientRepeat;
     s.textAngle = m_textAngle;
     s.textAlignX = m_textAlignX;
     s.textAlignY = m_textAlignY;
@@ -1762,6 +1770,8 @@ void Agg2D::popState() {
     m_lineGradientD2 = s.lineGradientD2;
     m_fillGradientFocus = s.fillGradientFocus;
     m_lineGradientFocus = s.lineGradientFocus;
+    m_fillGradientRepeat = s.fillGradientRepeat;
+    m_lineGradientRepeat = s.lineGradientRepeat;
     m_fillGradientAdaptor = s.fillGradientAdaptor;
     m_lineGradientAdaptor = s.lineGradientAdaptor;
     m_textAngle = s.textAngle;

@@ -97,8 +97,13 @@ examples: [
 	]
 
 	%fill-conic [
+		pen off
 		fill conic 255.255.255 0 95.175.223 0.5 255.255.255 1 240x240
 		fill-all
+		fill conic 255.255.255 0 95.175.223 0.5 255.255.255 1 240x240 3.14 ;; rotated
+		circle 240x240 200
+		fill conic 255.255.255 0 95.175.223 0.5 255.255.255 1 240x240 0 12 ;; repeated
+		circle 240x240 100
 	]
 
 	%clip [

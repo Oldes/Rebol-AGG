@@ -62,6 +62,27 @@
 #include "agg_image_accessors.h"
 
 #include <vector>
+#include <math.h>
+
+// A conic gradient over the full turn (AGG's gradient_conic is mirrored: it
+// goes from 0 to the end over a half turn, and back), repeated `repeat` times.
+// It starts on the x axis of the gradient space and goes clockwise (with y
+// pointing down), like in Blend2D.
+class gradient_conic_turn
+{
+public:
+    gradient_conic_turn(double repeat = 1.0) : m_k(repeat / (2.0 * agg::pi)) {}
+    AGG_INLINE int calculate(int x, int y, int d) const
+    {
+        double t = atan2(double(y), double(x));
+        if (t < 0) t += 2.0 * agg::pi;
+        t *= m_k;
+        t -= floor(t);
+        return agg::iround(t * d);
+    }
+private:
+    double m_k;
+};
 
 class Agg2D
 {
@@ -312,6 +333,7 @@ public:
         agg::trans_affine fillGradientMatrix, lineGradientMatrix;
         double fillGradientD1, fillGradientD2, lineGradientD1, lineGradientD2;
         agg::point_d fillGradientFocus, lineGradientFocus;
+        double fillGradientRepeat, lineGradientRepeat;
         double textAngle, fontHeight;
         TextAlignment textAlignX, textAlignY;
         bool textHints, evenOddFlag;
@@ -395,7 +417,8 @@ public:
     void lineGradientAdaptor(AdaptorType type);
 
     // Radial: center (x, y), radius `a`, and the focal point's offset from
-    // the center (fdx, fdy). Linear: from (x, y) to (a, b). Conic: center.
+    // the center (fdx, fdy). Linear: from (x, y) to (a, b). Conic: center
+    // (x, y), the start angle `a` (in radians) and the repeat count `b`.
     void fillGradient(RenderType type, double x, double y, double a=0, double b=0, double fdx=0, double fdy=0);
     void lineGradient(RenderType type, double x, double y, double a=0, double b=0, double fdx=0, double fdy=0);
 
@@ -610,7 +633,7 @@ private:
     void render(bool fillColor);
     void gradientSetup(RenderType type, double x, double y, double a, double b,
                        double fdx, double fdy, agg::trans_affine& mtx,
-                       double& d1, double& d2, agg::point_d& focus) const;
+                       double& d1, double& d2, agg::point_d& focus, double& repeat) const;
     void render(FontRasterizer& ras, FontScanline& sl);
 
     void addLine(double x1, double y1, double x2, double y2);
@@ -674,6 +697,8 @@ private:
     double                          m_lineGradientD2;
     agg::point_d                    m_fillGradientFocus;   // radial focal point, in the gradient's space
     agg::point_d                    m_lineGradientFocus;
+    double                          m_fillGradientRepeat;  // conic repeat count
+    double                          m_lineGradientRepeat;
 
     double                          m_textAngle;
     TextAlignment                   m_textAlignX;

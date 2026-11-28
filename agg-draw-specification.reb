@@ -30,10 +30,12 @@ fill-pen: [
                 block!   "Evenly spaced [color1 color2 ...], or [color1 offset1 color2 offset2 ...] with offsets 0.0-1.0"
                 tuple! + "The same colors (and offsets) inline, without a block, like in Red"
             ]
-            start  [pair!   "Start point ('linear), center ('radial, 'conic)"]
+            start  [pair!   "Start point ('linear), center ('radial, 'conic: the colors go over the full turn, clockwise)"]
             end    [pair!   "End point ('linear only)"]
             focal  [pair!   "Focal point, where the first color is ('radial only; default the center)" optional]
             radius [number! "Radius ('radial only)"]
+            angle  [number! "Start angle in radians, clockwise from the x axis ('conic only; default 0)" optional]
+            repeat [number! "How many times the colors go around ('conic only; default 1)" optional]
         ]
     ]
 ]
@@ -53,10 +55,12 @@ line-color: [
                 block!   "Evenly spaced [color1 color2 ...], or [color1 offset1 color2 offset2 ...] with offsets 0.0-1.0"
                 tuple! + "The same colors (and offsets) inline, without a block, like in Red"
             ]
-            start  [pair!   "Start point ('linear), center ('radial, 'conic)"]
+            start  [pair!   "Start point ('linear), center ('radial, 'conic: the colors go over the full turn, clockwise)"]
             end    [pair!   "End point ('linear only)"]
             focal  [pair!   "Focal point, where the first color is ('radial only; default the center)" optional]
             radius [number! "Radius ('radial only)"]
+            angle  [number! "Start angle in radians, clockwise from the x axis ('conic only; default 0)" optional]
+            repeat [number! "How many times the colors go around ('conic only; default 1)" optional]
         ]
     ]
 ]

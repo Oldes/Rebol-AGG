@@ -606,11 +606,12 @@ group "draw: gradients and the matrix"
 ]
 --test-- "a conic gradient is rotated with the shape" [
 	;; rotated by 90 degrees, the start (the red) points down, not right
+	;; (just after it clockwise, as the start is where the end meets it)
 	d: draw 16x16 [
 		translate 8x8 rotate 90
 		pen off fill 'conic [255.0.0 0.0.255] 0x0 box -8x-8 8x8
 	]
-	down:  px d 8 14
+	down:  px d 6 14
 	right: px d 14 8
 	any [
 		all [down/1 > down/3  down/1 > (right/1 + 60)]
@@ -714,16 +715,46 @@ group "draw: gradients"
 		reform ["center" mold c "corner" mold e]
 	]
 ]
-;; NOTE: AGG's conic gradient is symmetric around the x axis (it uses the
-;; absolute angle), so the start color is on the right, the end on the left.
---test-- "a conic fill gradient draws without a spread" [
-	d: draw 16x16 [pen off fill 'conic [255.0.0 0.0.255] 8x8 box 0x0 16x16]
-	r: px d 14 7
-	l: px d 1 7
+;; Like in Blend2D, a conic gradient goes over the full turn, clockwise from
+;; the right, and takes an optional start angle (in radians) and repeat count.
+;; NOTE: it used to be symmetric around the x axis (AGG's gradient_conic uses
+;; the absolute angle), so it went to the end color and back over the turn.
+conic-at: func [spec] [
+	draw 16x16 compose [pen off fill 'conic [255.0.0 0.0.255] 8x8 (spec) box 0x0 16x16]
+]
+--test-- "a conic fill gradient goes over the full turn" [
+	d: conic-at []
+	r: px d 14 9   ;; just after the start: red
+	u: px d 14 6   ;; just before the end: blue
+	l: px d 1 8    ;; halfway
 	any [
-		all [r/1 > r/3  l/3 > l/1]
-		reform ["right" mold r "left" mold l]
+		all [r/1 > 200  r/3 < 50  u/3 > 200  u/1 < 50  40 > absolute l/1 - l/3]
+		reform ["right" mold r "up" mold u "left" mold l]
 	]
+]
+--test-- "a conic gradient's start angle" [
+	d: conic-at [1.5707963]   ;; starts down
+	b: px d 6 14              ;; just after the start (clockwise): red
+	a: px d 9 14              ;; just before the end: blue
+	any [
+		all [b/1 > 200  b/3 < 50  a/3 > 200  a/1 < 50]
+		reform ["after" mold b "before" mold a]
+	]
+]
+--test-- "a conic gradient's repeat count" [
+	d: conic-at [0 2]         ;; the half turns are the same
+	all [
+		true == near?/within (px d 8 14) (px d 7 1) 12
+		true == near?/within (px d 13 13) (px d 2 2) 12
+		string? near?/within (px d 8 14) (px d 13 13) 40
+	]
+]
+--test-- "a conic gradient without the repeat count" [
+	(conic-at [0]) == conic-at [0 1]
+]
+--test-- "a conic gradient's angle and repeat in a pen" [
+	d: draw 16x16 [fill off pen conic [255.0.0 0.0.255] 8x8 0 2 line-width 4 box 2x2 14x14]
+	near?/within (px d 8 13) (px d 7 2) 12
 ]
 ;; Like in the Blend2D extension, a radial gradient takes an optional focal
 ;; point between its center and radius.
