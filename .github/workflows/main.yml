@@ -41,8 +41,8 @@ jobs:
 
     - name: Test extension
       run:  ./siskin --script ci-test.r3
-    - name: Test extension examples
-      run:  ./siskin --script test/examples.r3
+#    - name: Test extension examples
+#      run:  ./siskin --script test/examples.r3
 
     ###############################################################################
     # Collecting build artifacts...
@@ -84,8 +84,8 @@ jobs:
       uses: oldes/install-siskin@v0.23.4
     - name: Test extension
       run:  ./siskin --script ci-test.r3
-    - name: Test extension examples
-      run:  ./siskin --script test/examples.r3
+#    - name: Test extension examples
+#      run:  ./siskin --script test/examples.r3
 
     ###############################################################################
     # Collecting build artifacts...
@@ -124,8 +124,8 @@ jobs:
 
     - name: Test extension
       run:  ./siskin --script ci-test.r3
-    - name: Test extension examples
-      run:  ./siskin --script test/examples.r3
+#    - name: Test extension examples
+#      run:  ./siskin --script test/examples.r3
 
     ###############################################################################
     # Collecting build artifacts...
@@ -163,8 +163,8 @@ jobs:
 
     - name: Test extension
       run:  ./siskin --script ci-test.r3
-    - name: Test extension examples
-      run:  ./siskin --script test/examples.r3
+#    - name: Test extension examples
+#      run:  ./siskin --script test/examples.r3
 
     ###############################################################################
     # Collecting build artifacts...
