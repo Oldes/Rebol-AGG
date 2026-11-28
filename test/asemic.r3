@@ -95,7 +95,7 @@ word: func [letters [integer!] /local out p bar][
 ;; the size of the image, from the command line (like 1920x1080), or a page
 args: system/script/args
 page: any [
-	attempt [to pair! load either block? args [first args][args]]
+	attempt [to pair! first args]
 	800x1000
 ]
 
@@ -125,7 +125,7 @@ while [y < (size/y - 140)][
 	slant: rnd -16 -6                            ;; each line written a bit differently
 	while [x < (size/x - margin - 60)][
 		w: word 2 + random 6
-		if x + w/2 > (size/x - margin) [break]    ;; no room for it
+		if x + w/2 > (size/x - margin) [break]   ;; no room for it
 		base: y + (3 * sine x / 2)               ;; the line wanders a little
 		append text compose/deep [translate (as-pair x base) [skew (slant) [(w/1)]]]
 		x: x + w/2 + rnd 14 26                   ;; and the space between words
