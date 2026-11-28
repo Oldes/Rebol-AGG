@@ -1462,6 +1462,159 @@ void Agg2D::transformImage(const Image& img, int imgX1, int imgY1, int imgX2, in
 
 
 //------------------------------------------------------------------------
+// A span generator for Agg2D::imageAlongPath: each pixel is mapped to the
+// nearest point of the polyline (in user units) - its distance along the
+// polyline gives the image's column, its distance from it the row.
+class span_image_along_path
+{
+public:
+    typedef agg::rgba8 color_type;
+
+    span_image_along_path(const Agg2D::Image& img, const std::vector<agg::point_d>& pts,
+                          const std::vector<double>& cum, const agg::trans_affine& inv) :
+        m_img(img), m_pts(pts), m_cum(cum), m_inv(inv), m_hint(0)
+    {
+        m_kx = img.width() / cum.back(); // stretched to the length
+    }
+    void prepare() {}
+
+    void generate(color_type* span, int x, int y, unsigned len)
+    {
+        double h2 = m_img.height() / 2.0;
+        for (; len; --len, ++x, ++span) {
+            double px = x + 0.5, py = y + 0.5;
+            m_inv.transform(&px, &py);
+            // the nearest point; the last segment first, as it is mostly it
+            size_t best = m_hint;
+            double bt = 0, bd = nearest(best, px, py, bt);
+            for (size_t i = 0; i + 1 < m_pts.size(); i++) {
+                if (i == m_hint) continue;
+                double t, d = nearest(i, px, py, t);
+                if (d < bd) { bd = d; bt = t; best = i; }
+            }
+            m_hint = best;
+            const agg::point_d& a = m_pts[best];
+            const agg::point_d& b = m_pts[best + 1];
+            double dx = b.x - a.x, dy = b.y - a.y;
+            double l = sqrt(dx * dx + dy * dy);
+            // the side: above a path going right is the image's top
+            double off = (l > 0) ? ((px - a.x) * dy - (py - a.y) * dx) / l : 0;
+            double u = (m_cum[best] + bt * l) * m_kx;
+            double v = h2 - off;
+            sample(u - 0.5, v - 0.5, *span);
+        }
+    }
+
+private:
+    // the squared distance to the segment i, and where on it (0..1)
+    double nearest(size_t i, double px, double py, double& t) const
+    {
+        const agg::point_d& a = m_pts[i];
+        const agg::point_d& b = m_pts[i + 1];
+        double dx = b.x - a.x, dy = b.y - a.y;
+        double l2 = dx * dx + dy * dy;
+        t = (l2 > 0) ? ((px - a.x) * dx + (py - a.y) * dy) / l2 : 0;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        double ex = a.x + dx * t - px, ey = a.y + dy * t - py;
+        return ex * ex + ey * ey;
+    }
+    // bilinear, with the edge pixels beyond the edges; premultiplied BGRA
+    void sample(double u, double v, color_type& c) const
+    {
+        int w = m_img.width(), h = m_img.height();
+        int x0 = (int)floor(u), y0 = (int)floor(v);
+        double fx = u - x0, fy = v - y0;
+        double acc[4] = {0, 0, 0, 0};
+        for (int j = 0; j < 2; j++) {
+            int yy = y0 + j; if (yy < 0) yy = 0; else if (yy >= h) yy = h - 1;
+            const agg::int8u* row = m_img.renBuf.row_ptr(yy);
+            double wy = j ? fy : 1 - fy;
+            for (int i = 0; i < 2; i++) {
+                int xx = x0 + i; if (xx < 0) xx = 0; else if (xx >= w) xx = w - 1;
+                double k = wy * (i ? fx : 1 - fx);
+                const agg::int8u* p = row + xx * 4;
+                for (int n = 0; n < 4; n++) acc[n] += p[n] * k;
+            }
+        }
+        c.b = (agg::int8u)(acc[0] + 0.5);
+        c.g = (agg::int8u)(acc[1] + 0.5);
+        c.r = (agg::int8u)(acc[2] + 0.5);
+        c.a = (agg::int8u)(acc[3] + 0.5);
+    }
+
+    const Agg2D::Image& m_img;
+    const std::vector<agg::point_d>& m_pts;
+    const std::vector<double>& m_cum;
+    agg::trans_affine m_inv;
+    double m_kx;
+    size_t m_hint;
+};
+
+//------------------------------------------------------------------------
+void Agg2D::imageAlongPath(const Image& img, agg::path_storage& path)
+{
+    if (img.width() <= 0 || img.height() <= 0) return;
+    double scale = m_transform.scale();
+    if (scale < agg::affine_epsilon) return;
+    agg::trans_affine inv(m_transform);
+    inv.invert();
+
+    agg::conv_curve<agg::path_storage> curve(path);
+    curve.approximation_scale(scale);
+
+    std::vector<agg::point_d> pts;  // a subpath, flattened
+    std::vector<double> cum;        // the length along it, at each point
+    double sx = 0, sy = 0;
+
+    // draws the image along the collected subpath
+    auto flush = [&]() {
+        if (pts.size() > 1 && cum.back() > 0) {
+            agg::path_storage poly;
+            poly.move_to(pts[0].x, pts[0].y);
+            for (size_t i = 1; i < pts.size(); i++) poly.line_to(pts[i].x, pts[i].y);
+            agg::conv_stroke<agg::path_storage> stroke(poly);
+            stroke.width(img.height());
+            stroke.line_cap(agg::butt_cap);
+            stroke.line_join(agg::round_join);
+            stroke.approximation_scale(scale);
+            agg::conv_transform<agg::conv_stroke<agg::path_storage> > tr(stroke, m_transform);
+
+            m_rasterizer.reset();
+            m_rasterizer.add_path(tr);
+            agg::span_allocator<agg::rgba8> sa;
+            // (the alpha is applied by the rasterizer's gamma)
+            span_image_along_path sg(img, pts, cum, inv);
+            if (m_blendMode == BlendAlpha)
+                agg::render_scanlines_aa(m_rasterizer, m_scanline, m_renBasePre, sa, sg);
+            else
+                agg::render_scanlines_aa(m_rasterizer, m_scanline, m_renBaseCompPre, sa, sg);
+        }
+        pts.clear();
+        cum.clear();
+    };
+    auto add = [&](double x, double y) {
+        if (pts.empty()) { cum.push_back(0); }
+        else {
+            double dx = x - pts.back().x, dy = y - pts.back().y;
+            double l = sqrt(dx * dx + dy * dy);
+            if (l <= 0) return; // no zero length segments
+            cum.push_back(cum.back() + l);
+        }
+        pts.push_back(agg::point_d(x, y));
+    };
+
+    unsigned cmd;
+    double x, y;
+    curve.rewind(0);
+    while (!agg::is_stop(cmd = curve.vertex(&x, &y))) {
+        if (agg::is_move_to(cmd)) { flush(); sx = x; sy = y; add(x, y); }
+        else if (agg::is_vertex(cmd)) add(x, y);
+        else if (agg::is_close(cmd)) add(sx, sy);
+    }
+    flush();
+}
+
+//------------------------------------------------------------------------
 void Agg2D::transformImage(const Image& img, const double* parallelogram)
 {
     resetPath();

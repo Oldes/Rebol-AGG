@@ -748,6 +748,9 @@ public:
                         const double* parallelogram);
 
     void transformImage(const Image& img, const double* parallelogram);
+    // The image bent along each subpath of the path (in user units), and
+    // stretched to its length: its width along the path, its height across.
+    void imageAlongPath(const Image& img, agg::path_storage& path);
 
 
     void transformImagePath(const Image& img,

@@ -203,7 +203,8 @@ static const AGG_KEYWORD kw_extend[] = {
     {0, 0}
 };
 static const AGG_KEYWORD kw_brush[] = {
-    {W_AGG_ARG_ALIGN, 1},
+    {W_AGG_ARG_ALIGN,   1},
+    {W_AGG_ARG_STRETCH, 2},
     {0, 0}
 };
 static const AGG_KEYWORD kw_text[] = {
@@ -1151,10 +1152,13 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 int w = arg[0].width;
                 int h = arg[0].height;
                 double step = 0.25 * w; // a quarter of the dab's width by default
-                bool align = false;
-                // the optional spacing and alignment, in any order
+                bool align = false, stretch = false;
+                // the optional spacing and mode, in any order
                 for (;;) {
-                    if (agg_fetch_keyword(cmds, &index, kw_brush, &kw)) { align = true; continue; }
+                    if (agg_fetch_keyword(cmds, &index, kw_brush, &kw)) {
+                        if (kw == 1) align = true; else stretch = true;
+                        continue;
+                    }
                     RESOLVE_ARG(1)
                     if (type == RXT_PERCENT)  step = ARG_DOUBLE(1) * w; // of the dab's width
                     else if (TYPE_IS_NUMBER) step = ARG_NUMBER(1);       // user units
@@ -1164,7 +1168,8 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 agg::path_storage path;
                 if (!agg_init_path_from_block(&path, (REBSER*)arg[1].series, arg[1].index)) return false;
                 Agg2D::Image image(pixels, w, h, w * PixelFormat::pix_width);
-                brush_along(gc, image, path, step, align);
+                if (stretch) gc->imageAlongPath(image, path); // the spacing is not used
+                else brush_along(gc, image, path, step, align);
             }
             else goto error;
             break;

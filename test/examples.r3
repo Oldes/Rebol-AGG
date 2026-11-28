@@ -44,6 +44,15 @@ noto-data: read %assets/NotoSans-Regular.ttf   ;; font data
 dab-soft: agg/draw 24x24 [clear-all pen off fill radial 30.60.160.255 0 30.60.160.0 1 12x12 12 fill-all]
 dab-arrow: agg/draw 16x8 [clear-all pen off fill 200.40.40 box 0x0 16x8 fill 255.200.40 triangle 0x0 16x4 0x8]
 dab-bristle: agg/draw 6x30 [clear-all pen off fill 20.20.20.90 box 0x0 6x30 fill 20.20.20.160 box 0x2 6x5 box 0x10 6x12 box 0x18 6x23 box 0x26 6x28]
+bold-stroke: agg/draw 400x48 [                   ;; a bold brush line, fading to the right
+	clear-all pen off
+	fill linear 25.45.120.255 0 35.70.170.240 0.55 45.100.210.0 1 0x0 400x0
+	box 0x8 400x40
+	fill linear 25.45.120.200 0 25.45.120.0 1 0x0 330x0  box 0x3 330x8
+	fill linear 25.45.120.200 0 25.45.120.0 1 0x0 270x0  box 0x40 270x45
+	fill linear 250.245.235.120 0 250.245.235.0 1 0x0 400x0  box 60x16 400x17  box 20x30 400x31
+	fill linear 15.30.90.180 0 15.30.90.0 1 0x0 360x0  box 0x22 360x24
+]
 motif: agg/draw 40x40 [pen off fill linear 255.210.80 230.70.60 0x0 40x0 fill-all fill 40.50.130 triangle 6x6 34x20 6x34 fill 255.255.255 circle 31x8 4]
 text: "The quick brown fox jumps over the lazy dog. 123456780"
 
@@ -841,6 +850,15 @@ examples: [
 		brush :dab-bristle 15% 'align [move 30x360 curve 150x280 300x440 450x340]
 		alpha 50%
 		brush :dab-soft [move 60x440 line 420x440]                      ;; 25% by default
+	]
+
+	%brush-stretch [
+		;; one image bent along each path, stretched to its length
+		fill 250.245.235 fill-all
+		brush :bold-stroke 'stretch [move 40x90 curve 160x-10 320x190 440x60]
+		brush :bold-stroke 'stretch [move 40x260 curve 120x150 200x150 240x240 curve 280x330 360x330 440x220]
+		scale 0.6 translate 60x500
+		brush :bold-stroke 'stretch [move 40x150 curve 200x-20 500x-20 660x150]
 	]
 
 	%blend-modes [

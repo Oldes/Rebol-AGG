@@ -1624,6 +1624,46 @@ bar: make image! [8x2 255.0.0]   ;; horizontal
 	stroke: [move 2x10 line 102x10]
 	(draw 104x20 [brush dab 50 stroke]) == draw 104x20 [brush dab 50 [move 2x10 line 102x10]]
 ]
+;; With 'stretch the image is bent along the path once, stretched to its
+;; length: its width along the path, its height across (centered, the top on
+;; the left side of the path's direction).
+lr: make image! [20x4 0.0.255]  repeat y 4 [repeat x 10 [poke lr (y - 1 * 20 + x) 255.0.0]]   ;; left half red
+tb: make image! [20x4 0.0.255]  repeat i 40 [poke tb i 255.0.0]                     ;; top half red
+blue?: func [c] [all [c/3 > 200  c/1 < 60  c/2 < 60]]
+--test-- "brush 'stretch: the image along the path" [
+	d: draw 20x20 [brush lr 'stretch [move 0x10 line 20x10]]
+	all [red? px d 5 10  blue? px d 15 10  white? px d 10 14  white? px d 10 6]
+]
+--test-- "brush 'stretch: stretched to the path's length" [
+	d: draw 40x20 [brush lr 'stretch [move 0x10 line 40x10]]
+	all [red? px d 15 10  blue? px d 25 10]
+]
+--test-- "brush 'stretch: the image's top is on the left of the direction" [
+	a: draw 20x20 [brush tb 'stretch [move 0x10 line 20x10]]
+	b: draw 20x20 [brush tb 'stretch [move 20x10 line 0x10]]
+	all [red? px a 10 8  blue? px a 10 11  blue? px b 10 8  red? px b 10 11]
+]
+--test-- "brush 'stretch: along a curve" [
+	d: draw 60x60 [brush lr 'stretch [move 5x55 qcurve 5x5 55x5]]
+	all [red? px d 6 45  blue? px d 45 6  white? px d 40 40]
+]
+--test-- "brush 'stretch: each subpath gets the image" [
+	d: draw 20x40 [brush lr 'stretch [move 0x10 line 20x10 move 0x30 line 20x30]]
+	all [red? px d 5 30  blue? px d 15 30  red? px d 5 10]
+]
+--test-- "brush 'stretch: the spacing is not used" [
+	(draw 20x20 [brush lr 5 'stretch [move 0x10 line 20x10]])
+	== draw 20x20 [brush lr 'stretch [move 0x10 line 20x10]]
+]
+--test-- "brush 'stretch: follows the matrix" [
+	d: draw 40x40 [scale 2 brush lr 'stretch [move 0x10 line 20x10]]
+	all [red? px d 10 17  blue? px d 30 22  white? px d 20 26]   ;; 8 pixels across
+]
+--test-- "brush 'stretch: with the alpha" [
+	d: draw 20x20 [alpha 50% brush lr 'stretch [move 0x10 line 20x10]]
+	c: px d 5 10
+	all [c/1 > 240  c/2 > 100  c/2 < 156]   ;; red over white, half
+]
 --test-- "brush without a path is skipped" [
 	d: draw 8x8 [brush dab pen off fill 0.0.255 box 0x0 8x8]
 	(px d 4 4) == 0.0.255

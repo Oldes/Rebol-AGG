@@ -205,6 +205,7 @@ words: [
 		triangle-in  ; Inner triangle
 		vectorial    ; text drawn like a shape
 		align        ; brush dabs rotated with the path
+		stretch      ; brush image bent along the path, stretched to its length
 	]
 ]
 

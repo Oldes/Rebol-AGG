@@ -395,6 +395,10 @@ brush: [
         percent! "Distance between the dabs as a part of the dab's width (default 25%)"
         number!  "Distance between the dabs in user units"
     ]
-    align   ['align "Dabs rotated with the path's direction (else upright)" optional]
+    mode [
+        optional
+        'align   "Dabs rotated with the path's direction (else upright)"
+        'stretch "No dabs: the image bent along each subpath once, stretched to its length - its width along the path, its height across (centered, the top on the left of the direction); the spacing is not used"
+    ]
     path    [block! "Path commands, as in `shape`; the dabs start at the first point of each subpath"]
 ]
