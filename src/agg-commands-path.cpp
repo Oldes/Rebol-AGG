@@ -31,7 +31,7 @@ static void arc_flags(REBSER *cmds, REBCNT &index, bool &sweep, bool &large) {
     large = (flags & 2) != 0;
 }
 
-REBCNT agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT index) {
+bool agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT index) {
     RXIARG arg[ARG_BUFFER_SIZE];
     REBCNT cmd, type;
     REBCNT cmd_pos = index; // NOT 0 - the block may be given at a position
@@ -40,14 +40,14 @@ REBCNT agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT in
 
     while (index < cmds->tail) {
         if (!agg_fetch_word(cmds, index++, Agg_cmd_words, &cmd)) {
-            trace("expected word as a command!");
+            cmd = 0;         // not a command
             cmd_pos = index; // resume right after the value which is not one
             goto error;
         }
     process_cmd: // label is used from error loop which skip all args until it reaches valid command
 
-        cmd_pos = index; // this could be used to report error position
-        //debug_print("cmd index: %u\n", index);
+        cmd_pos = index; // past the command; used to report an error
+        if (agg_log_level >= AGG_LOG_DEBUG) agg_trace_command("shape", cmds, cmd_pos - 1);
         switch (cmd) {
 
         ///////////////////////////////////////////////////////////////////////////
@@ -220,13 +220,14 @@ REBCNT agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT in
 
 
         default:
-            debug_print("unknown command.. index: %u\n", index);
+            cmd = 0; // a word of the other dialect
             goto error;
         } // switch end
         continue;
     error:
-        // command errors does not stop evaluation... remaining commands may be processed..
-        debug_print("CMD error at index... %u\n", cmd_pos);
+        // An invalid command is skipped, so the remaining ones are still
+        // processed - unless the log level says to stop.
+        if (agg_report_error("shape", cmds, cmd_pos, index, cmd != 0)) return false;
         index = cmd_pos;
         // find next valid command name
         while (index < cmds->tail) {
@@ -234,9 +235,8 @@ REBCNT agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT in
                 goto process_cmd;
             }
         }
-        return 1;
     } // while end
-    return 0;
+    return true;
 }
 
 /*

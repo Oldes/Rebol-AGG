@@ -77,4 +77,5 @@ typedef agg::renderer_base<PixelFormat> RendererBaseType;
 // FRM_IS_HANDLE, RETURN_HANDLE, RETURN_ERROR, APPEND_STRING, ARG_Double and
 // friends come from reb-ext-common.h (part of the amalgamated header).
 
-REBCNT agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT index);
+// Returns false when an invalid command stops the evaluation (see the log level).
+bool agg_init_path_from_block(agg::path_storage *path, REBSER* cmds, REBCNT index);

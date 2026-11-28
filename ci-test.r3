@@ -1138,6 +1138,65 @@ group "draw: error recovery"
 ]
 
 ;;=============================================================================
+group "log level"
+;;=============================================================================
+;; An invalid command is skipped by default. A higher log level prints it
+;; (1) or throws an error (2, and 3, which also traces every command) - for
+;; debugging. The level is shared by all draws.
+
+thrown: func [code [block!] /local e] [
+	all [error? e: try code  form e]
+]
+--test-- "the level is silent by default"   [0 == agg/log-level]
+--test-- "set-log-level returns the previous level" [
+	all [0 == agg/set-log-level 2  2 == agg/log-level  2 == agg/set-log-level 0]
+]
+--test-- "a level is kept in its range" [
+	agg/set-log-level 10
+	r: agg/log-level
+	agg/set-log-level -1
+	all [r == 3  0 == agg/log-level]
+]
+--test-- "silent: an invalid command is skipped" [
+	d: draw 8x8 [pen off fill 255.0.0 box 0x0 8x8 blend round fill 0.0.255 box 0x0 4x4]
+	is? (px d 2 2) 0.0.255
+]
+agg/set-log-level 1
+--test-- "warning: an invalid command is skipped" [
+	d: draw 8x8 [pen off fill 255.0.0 box 0x0 8x8 blend round fill 0.0.255 box 0x0 4x4]
+	is? (px d 2 2) 0.0.255
+]
+agg/set-log-level 2
+--test-- "error: invalid arguments are an error" [
+	m: thrown [draw 8x8 [pen off box 1x1 foo fill 255.0.0]]
+	all [string? m  find m "draw"  find m "box 1x1 foo"  true]
+]
+--test-- "error: a value which is not a command" [
+	m: thrown [draw 8x8 [pen off 10x10 box 1x1 2x2]]
+	all [string? m  find m "10x10"  true]
+]
+--test-- "error: an unknown word" [
+	m: thrown [draw 8x8 [pen off boxx 1x1 2x2]]
+	all [string? m  find m "boxx"  true]
+]
+--test-- "error: inside push" [
+	m: thrown [draw 8x8 [push [blend round] box 1x1 2x2]]
+	all [string? m  find m "blend round"  true]
+]
+--test-- "error: inside shape" [
+	m: thrown [draw 8x8 [shape [move 1x1 line foo]]]
+	all [string? m  find m "shape"  find m "line foo"  true]
+]
+--test-- "error: a valid draw is no error" [
+	image? draw 8x8 [pen off fill 255.0.0 box 1x1 4x4 push [box 0x0 1x1] shape [move 1x1 line 2x2 close]]
+]
+--test-- "error: a draw after the error works" [
+	try [draw 8x8 [box foo]]
+	image? draw 8x8 [box 1x1 2x2]
+]
+agg/set-log-level 0
+
+;;=============================================================================
 group "premultiply"
 ;;=============================================================================
 

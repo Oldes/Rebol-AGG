@@ -658,3 +658,10 @@ Draws scalable vector graphics to an image
 Multiplies the colour channels of an image by its alpha, in place
 * `image` `[image!]` Modified (all pixels, even when not at its head)
 * `/back` Undoes the premultiplication instead
+
+#### `log-level`
+Returns how `draw` reports invalid commands (see `set-log-level`)
+
+#### `set-log-level` `:level`
+Sets how `draw` reports invalid commands. Returns the previous level.
+* `level` `[integer!]` 0 = silent (skipped), 1 = warning (printed and skipped), 2 = error (thrown), 3 = debug (as 2, and every command is traced)

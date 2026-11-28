@@ -3,6 +3,10 @@ Rebol [
     version: 0.1.0
 ]
 
+;; An invalid command (an unknown word, or arguments which do not fit) is
+;; skipped, and the evaluation goes on - see `set-log-level` for a warning
+;; or an error instead.
+
 ;; A keyword argument (written here as 'word) is a word or a lit-word: `butt`
 ;; and `'butt` are the same. It is recognized before it would be evaluated, so
 ;; a native or a variable named the same does not hide it. A word whose value is

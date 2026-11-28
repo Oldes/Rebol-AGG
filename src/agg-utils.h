@@ -44,6 +44,25 @@ typedef struct {
 // FALSE and consumes nothing.
 REBOOL agg_fetch_keyword(REBSER *cmds, REBCNT *index, const AGG_KEYWORD *keys, int *value);
 
+//== log level ================================================================
+// How an invalid command is reported (see `set-log-level`).
+enum {
+	AGG_LOG_SILENT,   // skipped
+	AGG_LOG_WARNING,  // printed and skipped
+	AGG_LOG_ERROR,    // thrown
+	AGG_LOG_DEBUG,    // thrown, and every command is traced
+};
+extern int  agg_log_level;
+extern char agg_error[256]; // the message of the error being thrown
+
+// Reports an invalid command of a dialect: the command (the value at
+// cmd_pos - 1) and its arguments up to `index`. `known` is FALSE when the
+// value is not a command of the dialect at all. Returns TRUE when the
+// evaluation must stop (the message is then in agg_error).
+REBOOL agg_report_error(const char *dialect, REBSER *cmds, REBCNT cmd_pos, REBCNT index, REBOOL known);
+// Prints the command at `pos` (level AGG_LOG_DEBUG only).
+void agg_trace_command(const char *dialect, REBSER *cmds, REBCNT pos);
+
 
 #ifndef PI
 #define PI 3.14159265358979323846264338327950288

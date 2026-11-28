@@ -251,7 +251,8 @@ error:
     return false;
 }
 
-static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
+// Returns false when an invalid command stops the evaluation (see the log level).
+static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
     RXIARG arg[ARG_BUFFER_SIZE];
     REBDEC doubles[DOUBLE_BUFFER_SIZE];
     REBCNT cmd_pos = index, cmd, type;
@@ -268,14 +269,14 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
     //printf("index: %u, tail: %u\n", index, cmds->tail);
     while (index < cmds->tail) {
         if (!agg_fetch_word(cmds, index++, Agg_cmd_words, &cmd)) {
-            trace("expected word as a command!");
+            cmd = 0;         // not a command
             cmd_pos = index; // resume right after the value which is not one
             goto error;
         }
     process_cmd: // label is used from error loop which skip all args until it reaches valid command
 
-        cmd_pos = index; // this could be used to report error position
-        debug_print("cmd index: %u cmd: %u\n", index, cmd);
+        cmd_pos = index; // past the command; used to report an error
+        if (agg_log_level >= AGG_LOG_DEBUG) agg_trace_command("draw", cmds, cmd_pos - 1);
         switch (cmd) {
         ///////////////////////////////////////////////////////////////////////////
         case W_AGG_CMD_FILL:
@@ -879,9 +880,11 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             RESOLVE_ARG(0)
             /// Drawing commands executed in isolated state
             if (type == RXT_BLOCK) {
+                bool ok;
                 gc->pushState();
-                process_draw(gc, (REBSER*)arg[0].series, arg[0].index);
+                ok = process_draw(gc, (REBSER*)arg[0].series, arg[0].index);
                 gc->popState();
+                if (!ok) return false;
             }
             else goto error;
             break;
@@ -922,7 +925,7 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             if (type == RXT_BLOCK) {
                 agg::path_storage path;
                 path.remove_all();
-                agg_init_path_from_block(&path, (REBSER*)arg[0].series, arg[0].index);
+                if (!agg_init_path_from_block(&path, (REBSER*)arg[0].series, arg[0].index)) return false;
                 gc->path(&path);
             }
             else goto error;
@@ -986,14 +989,14 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
 
         default:
-            debug_print("unknown command.. index: %u\n", index);
+            cmd = 0; // a word of the other dialect
             goto error;
         } // switch end
         continue;
     error:
-        // command errors does not stop evaluation... remaining commands may be processed..
-        //TODO: these errors could be collected in blend2d module as warnings instead of this debug print!
-        debug_print("CMD error at index... %u\n", cmd_pos);
+        // An invalid command is skipped, so the remaining ones are still
+        // processed - unless the log level says to stop.
+        if (agg_report_error("draw", cmds, cmd_pos, index, cmd != 0)) return false;
         index = cmd_pos;
         // find next valid command name
         while (index < cmds->tail) {
@@ -1002,6 +1005,7 @@ static void process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             }
         }
     } // while end
+    return true;
 }
 
 COMMAND cmd_agg_draw(RXIFRM *frm, void *reb_ctx) {
@@ -1032,7 +1036,7 @@ COMMAND cmd_agg_draw(RXIFRM *frm, void *reb_ctx) {
     gc.attach(SERIES_DATA(reb_img), w, h, w * pixelSize);
     gc.flipText(true);
 
-    process_draw(&gc, (REBSER*)RXA_SERIES(frm, 2), RXA_INDEX(frm, 2));
+    if (!process_draw(&gc, (REBSER*)RXA_SERIES(frm, 2), RXA_INDEX(frm, 2))) RETURN_ERROR(agg_error);
 
     return RXR_VALUE;
 }

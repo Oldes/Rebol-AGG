@@ -208,6 +208,13 @@ commands: [
 		image [image!] "Modified (all pixels, even when not at its head)"
 		/back "Undoes the premultiplication instead"
 	]
+	log-level: [
+		"Returns how `draw` reports invalid commands (see `set-log-level`)"
+	]
+	set-log-level: [
+		"Sets how `draw` reports invalid commands. Returns the previous level."
+		level [integer!] "0 = silent (skipped), 1 = warning (printed and skipped), 2 = error (thrown), 3 = debug (as 2, and every command is traced)"
+	]
 	;; A scratch pad for quick native experiments - not part of the module's
 	;; interface. Enable it here AND in the nest file (which leaves
 	;; %src/agg-commands-test.cpp out of the build) at the same time; the

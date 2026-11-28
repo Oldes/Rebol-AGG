@@ -3,6 +3,10 @@ Rebol [
     version: 0.1.0
 ]
 
+;; An invalid command (an unknown word, or arguments which do not fit) is
+;; skipped, and the evaluation goes on - see `set-log-level` for a warning
+;; or an error instead.
+
 ;; A /flag is optional, like a function refinement: any of them, in any order.
 ;; In the block it is written as a word or a lit-word (`sweep` or `'sweep`).
 ;; The smooth curves (curv, qcurv) take their first control point from the
