@@ -1,5 +1,5 @@
 Rebol [
-    title: "AGG Draw DSL commands specification"
+    title: "AGG Draw dialect"
     version: 0.1.0
 ]
 

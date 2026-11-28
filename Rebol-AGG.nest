@@ -218,6 +218,8 @@ r3-extension: [
 	;; same file. The args must be a block - the generator reads the spec path as
 	;; `first system/script/args`.
 	do %make-extension.r3 [%src/agg.reb --readme]
+	;; the draw and path dialect reference in %README.md, from their specifications
+	do %make-dialect-doc.r3 [%README.md %agg-draw-specification.reb %agg-path-specification.reb]
 ]
 
 agg-src: [

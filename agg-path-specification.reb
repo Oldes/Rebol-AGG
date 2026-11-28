@@ -1,5 +1,5 @@
 Rebol [
-    title: "AGG Path DSL commands specification"
+    title: "AGG Path dialect"
     version: 0.1.0
 ]
 
