@@ -1,22 +1,50 @@
 Rebol [
-	title: "Rebol/AGG extension CI test"
+	title: "Basic AGG extension usage examples"
 ]
 
-CI?: "true" = get-env "CI"
+if CI?: any [
+	"true" = get-env "CI"
+	"true" = get-env "GITHUB_ACTIONS"
+	"true" = get-env "TRAVIS"
+	"true" = get-env "CIRCLECI"
+	"true" = get-env "GITLAB_CI"
+][
+	;; configure modules location for the CI test
+	system/options/modules: dirize to-rebol-file any [
+		get-env 'REBOL_MODULES_DIR
+		system/options/modules
+	]
+]
 
-unless find system/modules 'agg [
-	;if CI? [
-		system/options/modules: to-real-file %..
-	;]
-	agg: import 'agg  
+try [system/modules/agg: none] ;; make sure that we use the local one
+agg: import 'agg
+
+;recycle/torture
+
+;; Some used colors may not be defined.
+unless tuple? :gray [
+	gray:   128.128.128
+	red:    255.0.0
+	orange: 255.150.10
+	blue:   0.0.255
+	black:  0.0.0
+	purple: 128.0.128
+	olive:  128.128.0
+	green:  0.255.0
+	gold:   255.205.40
 ]
 
 ;- assets start
-img-size: 480x480 
-center:  img-size / 2
+texture: load %assets/texture.jpeg
+plan:  premultiply load %assets/Plan31.png
+fish:  premultiply load %assets/fish.png
+gnome: premultiply load %assets/gnome.png
+text: "The quick brown fox jumps over the lazy dog. 123456780"
+
+grid10x10: agg/draw 20x20 [pen off fill 215.215.215 box 0x0 10x10 box 10x10 20x20]
+center:  240x240
 points:  #(f64! [100 100  100 380  380 380  380 100])
 points2: skip points 2
-points-blk:  [100x100  100x380  380x380  380x100]
 points-in-block: [
 	0x200 2x198.056 4x196.544 6x195.464 8x194.816 10x194.6 12x194.816 14x195.464 16x196.544 18x198.056
 	20x200 22x196.073 24x192.628 26x189.667 28x187.188 30x185.191 32x183.677 34x182.646 36x182.098 38x182.032
@@ -31,27 +59,96 @@ points-in-block: [
 	200x0
 ]
 triangles: [50x50 240x240 50x430 430x50 240x240 430x430]
-text: "The quick brown fox jumps over the lazy dog. 123456780"
-fontname: "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf" 
-
-gnome:   load %assets/gnome.png
-fish:    load %assets/fish.png
-texture: load %assets/texture.jpeg
-
-rotate-45-around-center: #(double! [0.707107 0.707107 -0.707107 0.707107 240.000000 -99.411255])
-
+rotate-45-around-center: #(f64! [0.707107 0.707107 -0.707107 0.707107 240.000000 -99.411255])
 ;- assets end
 
 examples: [
-	fill-texture: [
+	;-- The same examples as in the Blend2D extension ---------------------------
+
+	%text-01 [
+		pen off fill black
+		font %assets/NotoSans-Regular.ttf
+		text 1x12  12 :text
+		text 1x40  18 :text
+		text 1x74  24 :text
+		text 1x120 36 :text
+		text 1x178 48 :text
+		text 1x248 60 :text
+		text 1x330 72 :text
+		fill red
+		text 1x444 104 :text
+	]
+
+	%fill-texture [
 		fill :texture
 		circle 240x240 200
 	]
-	fill-radial: [
+
+	%fill-radial [
 		fill radial 255.255.255 0 95.175.223 0.5 47.95.223 1 240x240 120x120 215
 		circle 240x240 200
 	]
-	line-cap: [
+
+	%fill-linear [
+		fill linear 255.255.255 0 95.175.223 0.5 47.95.223 1 0x480 0x0
+		fill-all
+	]
+
+	%fill-conic [
+		fill conic 255.255.255 0 95.175.223 0.5 255.255.255 1 240x240
+		fill-all
+	]
+
+	%clip [
+		line-width 10 pen black
+		fill :grid10x10	fill-all
+		clip 100x100 380x380
+		fill :texture
+		fill-all
+		alpha 50%
+		line 0x0 480x480
+		clip off
+		line 0x480 480x0
+	]
+
+	%line-join [
+		line-width 20 pen gray
+		line-join miter        line 140x20   40x80  140x80
+		line-join round        line 300x20  200x80  300x80
+		line-join bevel        line 460x20  360x80  460x80
+
+		line-join miter        line 140x120  40x180 140x180
+		line-join miter        line 300x140 200x180 300x180
+		line-join miter        line 460x150 360x180 460x180
+
+		line-join miter-round  line 140x220  40x280 140x280
+		line-join miter-round  line 300x240 200x280 300x280
+		line-join miter-round  line 460x250 360x280 460x280
+
+		line-join miter-revert line 140x320  40x380 140x380
+		line-join miter-revert line 300x340 200x380 300x380
+		line-join miter-revert line 460x350 360x380 460x380
+
+		line-join miter
+		line-width 1 pen black
+		line 140x20   40x80 140x80
+		line 300x20  200x80 300x80
+		line 460x20  360x80 460x80
+
+		line 140x120  40x180 140x180
+		line 300x140 200x180 300x180
+		line 460x150 360x180 460x180
+
+		line 140x220  40x280 140x280
+		line 300x240 200x280 300x280
+		line 460x250 360x280 460x280
+
+		line 140x320  40x380 140x380
+		line 300x340 200x380 300x380
+		line 460x350 360x380 460x380
+	]
+
+	%line-cap [
 		pen 0.0.100
 		line-width 20
 		line-cap 0 line 20x20 460x20
@@ -60,17 +157,10 @@ examples: [
 		line-cap 3 line 20x110 460x110
 		line-cap 4 line 20x140 460x140
 		line-cap 5 line 20x170 460x170
-
-	;   AGG cannot set different START/END caps
-	;    pen 0.100.0
-	;    line-cap 5 0 line 20x220 460x220
-	;    line-cap 5 1 line 20x250 460x250
-	;    line-cap 5 2 line 20x280 460x280
-	;    line-cap 5 3 line 20x310 460x310
-	;    line-cap 5 4 line 20x340 460x340
-	;    line-cap 5 5 line 20x370 460x370
+		;; AGG cannot use different start and end caps (`line-cap 5 0`)
 	]
-	line-width: [
+
+	%line-width [
 		pen 0.0.0
 		line-width 1  line 10x0   470x0
 		line-width 3  line 10x40  470x40
@@ -86,11 +176,212 @@ examples: [
 		line-width 23 line 10x440 470x440
 		line-width 25 line 10x480 470x480
 	]
-	graph: [
+
+	%polygon [
+		pen 200.60.60 line-width 4
+		fill 200.200.200.100
+		polygon 10x10 470x10 470x470 10x470
+		fill off
+		polygon 10x10 240x100 470x10 380x240 470x470 240x380 10x470 100x240
+		fill 255.0.0
+		polygon 10x10 240x200 470x10 280x240 470x470 240x280 10x470 200x240
+	]
+
+	%polygon-translate-join [
+		pen red fill-pen orange
+		line-width 10 line-join round
+		translate 10x0
+		polygon 50x100 50x200 150x100 150x200
+		translate 130x0 line-join miter
+		polygon 50x100 50x200 150x100 150x200
+		translate 130x0 line-join bevel
+		polygon 50x100 50x200 150x100 150x200
+	]
+
+	%polygon-translate [
+		line-width 3
+		pen red
+		reset-matrix
+		translate 100x100
+		scale 1.5
+		polygon 50x5 62x40 95x40 68x60 80x95 50x74 20x95 32x60 5x40 38x40
+
+		reset-matrix
+		translate 100x100
+		polygon 50x5 62x40 95x40 68x60 80x95 50x74 20x95 32x60 5x40 38x40
+
+		reset-matrix
+		translate 100x100
+		scale .5
+		polygon 50x5 62x40 95x40 68x60 80x95 50x74 20x95 32x60 5x40 38x40
+
+		reset-matrix
+		translate 100x100
+		scale .2
+		polygon 50x5 62x40 95x40 68x60 80x95 50x74 20x95 32x60 5x40 38x40
+
+		reset-matrix
+		pen blue
+		polygon 50x5 62x40 95x40 68x60 80x95 50x74 20x95 32x60 5x40 38x40
+	]
+
+	%image-alpha [
+		alpha 30%
+		image :texture 0x0
+		alpha 60%
+		image :texture 40x40 400x400
+		alpha 100%
+		image :texture 80x80 320x320
+		blend 'clear
+		fill black
+		circle 240x240 200
+	]
+
+	%image-scale-rotate [
+		                    image :plan 00x100
+		scale 0.8 rotate 10 image :plan 50x100
+		scale 0.8 rotate 10 image :plan 50x100
+		scale 0.8 rotate 10 image :plan 50x100
+		scale 0.8 rotate 10 image :plan 50x100
+	]
+
+	%image-blend-1 [
+		clear-all
+		translate 30x30
+		scale 0.5
+		blend 'source-copy      image :fish  0x0
+		blend 'source-over      image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'source-copy      image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'source-in        image :gnome 0x0
+
+		translate -560x280
+		blend 'source-copy      image :fish  0x0
+		blend 'source-out       image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'source-atop      image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'destination-over image :gnome 0x0
+
+		translate -560x280
+		blend 'source-copy      image :fish  0x0
+		blend 'destination-in   image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'destination-out  image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'destination-atop image :gnome 0x0
+	]
+
+	%image-blend-2 [
+		clear-all
+		translate 30x30
+		scale 0.5
+		blend 'source-copy      image :fish  0x0
+		blend 'xor              image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'add              image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'multiply         image :gnome 0x0
+
+		translate -560x280
+		blend 'source-copy      image :fish  0x0
+		blend 'screen           image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'overlay          image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'darken           image :gnome 0x0
+
+		translate -560x280
+		blend 'source-copy      image :fish  0x0
+		blend 'lighten          image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'color-dodge      image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'color-burn       image :gnome 0x0
+	]
+
+	%image-blend-3 [
+		clear-all
+		translate 30x30
+		scale 0.5
+		blend 'source-copy      image :fish  0x0
+		blend 'hard-light       image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'soft-light       image :gnome 0x0
+		translate 280x0
+		blend 'source-copy      image :fish  0x0
+		blend 'difference       image :gnome 0x0
+
+		translate -560x280
+		blend 'source-copy      image :fish  0x0
+		blend 'exclusion        image :gnome 0x0
+	]
+
+	%box-rotate [
+		fill 200.0.0.100 pen 0.0.0.100 line-width 10
+		box 20x20 460x460
+		rotate 45 240x240
+		box 20x20 460x460
+		reset-matrix
+		box 100x100 380x380
+	]
+
+	%ellipse [
+		line-width 4
+		pen 200.60.60
+		ellipse 10x10  460x460
+		ellipse 10x100 460x280
+		ellipse 10x200 460x80
+		pen 60.60.200
+		ellipse 100x10 280x460
+		ellipse 200x10 80x460
+	]
+
+	%point [
+		line-width 4
+		pen  red
+		fill orange
+		point-size 30
+		point 240x240
+
+		line-width 2
+		fill 100.0.0.128
+		point-size 40
+		point [100x100  100x380  380x380  380x100]
+
+		line-width 0
+		fill blue
+		point-size 20
+		point :points ;; multiple points from vector value
+
+		point-size 10
+		fill purple
+		point 240x350 
+
+		point-size 4
+		fill black
+		point 230x360 240x360 250x360 240x370 ;; multiple points
+	]
+
+	%graph [
 		translate 15x20
 		scale 2
 		;; axis
-		line-width 1
+		line-width 1 pen black
 		line 0x0 0x200 210x200  ;; axis
 		;; graph
 		line-width 0.5 pen red
@@ -99,7 +390,8 @@ examples: [
 		point-size 3
 		point :points-in-block
 	]
-	triangle: [
+
+	%triangle [
 		line-width 4
 		;; single triangle
 		pen  red
@@ -118,7 +410,8 @@ examples: [
 		fill 100.200.100.100
 		triangle :triangles
 	]
-	arc: [
+
+	%arc [
 		pen 200.60.60
 		fill 100.200.100.100
 		line-width 8 
@@ -129,202 +422,79 @@ examples: [
 		fill 100.100.200.100
 		arc 240x240 100x100 0 240 'pie
 	]
-	point: [
-		line-width 4
-		pen  red
-		fill orange
-		point-size 30
-		point 240x240
 
-		line-width 2
-		fill 100.0.0.128
-		point-size 40
-		point :points-blk
-
-		line-width 0
-		fill blue
-		point-size 20
-		point :points ;; multiple points from vector value
-
-		point-size 10
-		fill purple
-		point 240x350 
-		
-		point-size 4
-		fill black
-		point 230x360 240x360 250x360 240x370 ;; multiple points
-	]
-	polygon: [
+	%cubic [
 		pen 200.60.60 line-width 4
-		fill 200.200.200.100
-		polygon 10x10 470x10 470x470 10x470 
-		fill off
-		polygon 10x10 240x100 470x10 380x240 470x470 240x380 10x470 100x240
-		fill 255.0.0 
-		polygon 10x10 240x200 470x10 280x240 470x470 240x280 10x470 200x240
-	]
-	polygon-line-join: [
-		pen red fill-pen orange
-		line-width 10 line-join round
-		translate 10x0
-		polygon 50x100 50x200 150x100 150x200
-		translate 130x0 line-join miter
-		polygon 50x100 50x200 150x100 150x200
-		translate 130x0 line-join bevel
-		polygon 50x100 50x200 150x100 150x200
-	]
-	polygon-translate: [
-		line-width 3
-		pen red
-		reset-matrix
-		scale 1.5
-		translate 100x100
-		polygon 50x5 62x40 95x40 68x60 80x95 50x74 20x95 32x60 5x40 38x40
-
-		reset-matrix        
-		translate 100x100
-		polygon 50x5 62x40 95x40 68x60 80x95 50x74 20x95 32x60 5x40 38x40
-
-		reset-matrix
-		scale .5
-		translate 100x100
-		polygon 50x5 62x40 95x40 68x60 80x95 50x74 20x95 32x60 5x40 38x40
-
-		reset-matrix
-		scale .2
-		translate 100x100
-		polygon 50x5 62x40 95x40 68x60 80x95 50x74 20x95 32x60 5x40 38x40
-
-		reset-matrix
-		pen blue
-		polygon 50x5 62x40 95x40 68x60 80x95 50x74 20x95 32x60 5x40 38x40
-	]
-	push: [
-		fill 200.0.0.128
-		point-size 480
-		point 240x0
-		line-width 5
-		box 10x10 470x470
-		push [
-			line-width 2
-			box 200x200 280x280 10
-			fill green line-width 10
-			skew 0.5x0 240x240
-			rotate 45 240x240
-			box 200x200 280x280 10
-		]
-		box 100x100 200x200 20
-	]
-	basic-shapes: [
-		translate 40x40
-		box 0x0 200x200
-		fill green
-		circle 100x100 50
-		translate 200x0
-		ellipse 10x50 190x100
-		translate 0x200
-		box 10x10 190x190
-		fill red
-		box 50x50 150x150 20
-		translate -200x0
-		triangle 100x0 200x200 0x200
-	]
-	points: [
-		alpha 30%
-		line-width 4
-		pen red
-		point-size 200x300
-		point :center
-		fill orange
-		point-size 30
-		point :center ; single point
-		line-width 0
-		; multiple points from vector value
-		point-size 20 fill blue
-		point :points 
-		point-size 10 fill purple
-		point 240x350
-		; multiple points
-		point-size 4  fill black
-		point 230x360 240x360 250x360 240x370
-		; multiple points from block
-		translate 20x20 scale 2
-		point :points-in-block
-	]
-	text-1: [
-		line-width 0 fill black
-		font :fontname
-		text 1x12  12 :text
-		text 1x40  18 :text
-		text 1x74  24 :text
-		text 1x120 36 :text
-		text 1x178 48 :text
-		text 1x248 60 :text
-		text 1x330 72 :text
-		fill red line-width 2
-		text 1x444 104 :text
-	]
-	cubic: [
-		clear-all fill 0.200.0.100
-		pen 200.60.60 line-width 4
-		cubic 10x470 100x10 380x470 470x10 
-		fill off
+		cubic 10x470 100x10 380x470 470x10
 		pen 60.60.200 line-width 4.0
 		cubic 470x10 10x100 470x380 10x470
-		box 50x50 430x430 10 50
 	]
-	shape: [
-		translate 240x240
-		pen green fill off line-width 6
-		shape :pentagram
-		scale 120%
-		pen red
-		shape :pentagram
+
+	%shape-1 [
+		fill :grid10x10	fill-all
+		pen 200.60.60 line-width 10
+		shape [
+			move 100x300 arc  380x300 100 150 0 sweep close
+			move 100x330 line 380x330
+		]
 	]
-	shape-arc: [
-		fill off
+
+	%shape-2 [
+		fill :grid10x10	fill-all
+		; drawing shape with some semitransparent fill
+		fill 10.10.10.100
+		pen 200.60.60 line-width 10
+		shape :my-shape
+		; and again with different stroke color and width
+		pen 60.60.200 line-width 5
+		; translated a little bit down
+		translate 0x50
+		shape :my-shape
+	]
+
+	%shape-arc [
 		line-width 10
-		line-join  'miter-round
+		line-join  miter-round
 		line-cap   2
 		pen orange shape [move 100x200 arc 380x200 220 100 0]
-		pen green  shape [move 100x200 arc 380x200 220 100 0 'large]
-		pen blue   shape [move 100x200 arc 380x200 220  50 0 'sweep]
-		pen red    shape [move 100x200 arc 380x200 220  50 0 'sweep 'large]
-		;; complex shape:
+		pen green  shape [move 100x200 arc 380x200 220 100 0 large]
+		pen blue   shape [move 100x200 arc 380x200 220  50 0 sweep]
+		pen red    shape [move 100x200 arc 380x200 220  50 0 sweep large]
+		; complex shape:
 		pen black
 		shape [
 			move 0x399
 			line 42x357
-			arc 84x315 25 20 -45 'sweep
+			arc 84x315 25 20 -45 sweep
 			line 126x273
-			arc  168x231 25 40 -45 'sweep
+			arc  168x231 25 40 -45 sweep
 			line 210x189
-			arc  252x147 25 60 -45 'sweep
+			arc  252x147 25 60 -45 sweep
 			line 294x105
-			arc  336x63 25 80 -45 'sweep
+			arc  336x63 25 80 -45 sweep
 			line 399x0
 			move 0x0
 		]
 	]
-	shape-curve: [
-		fill off
-		;; A cubic Bézier curve is defined by a start point, an end point, and two control points.
+
+	%shape-curve [
+		; A cubic Bézier curve is defined by a start point, an end point, and two control points.
 		line-width 2 pen black
 		shape [
 			move 0x0   curve 0x480 480x480 480x0
 			move 0x480 curve 0x0   480x0   480x480
 		]
-		;; and a shape with multiple curves using just one keyword
-		
+		; and a shape with multiple curves using just one keyword
+
 		line-width 10
 		line-cap   2
-		line-join 'miter-round
+		line-join  miter-round
 		pen red
 		shape [
 			move  100x50
 			curve 100x450 380x450 380x50  300x250 180x250 100x50
 		]
-		;; Control points and lines for the red path:
+		; Control points and lines for the red path:
 		pen 0.0.0.100
 		line-width 2
 		line 100x50 100x450
@@ -334,29 +504,49 @@ examples: [
 		pen off fill 0.0.200.200
 		point-size 16 point 100x50 100x450 380x450 380x50 300x250 180x250
 	]
-	shape-qcurve: [
-		fill off
+
+	%shape-curv [
 		line-width 10
-		line-join 'miter-round
+		line-join  miter-round
 		line-cap   2
 		pen red
 		shape [
-			move 100x50 qcurve 240x430 380x50
+			move 100x100
+			vline 380
+			curv 380x380 380x100
+		]
+		; Control points and lines for the curved path:
+		pen 0.0.0.100
+		line-width 2
+		line 100x380 380x380 380x100
+		pen off fill 0.0.200.200
+		point-size 16 point 100x380 380x380 380x100
+	]
+
+	%shape-qcurve [
+		line-width 10
+		line-join  miter-round
+		line-cap   2
+		pen red
+		shape [
+			move 100x50	qcurve 240x430 380x50
 		]
 		pen orange line-width 3
 		shape [
 			move 0x240 line 240x240 qcurve 480x240 480x0
 		]
-		;; Control points and lines for the red path:
+		; Control points and lines for the red path:
 		pen 0.0.0.100
 		line-width 2
 		line 100x50 240x430 380x50
 		pen off fill 0.0.200.200
 		point-size 16 point 100x50 240x430 380x50
 	]
-	shape-qcurv: [
-		fill off
+
+	%shape-qcurv [
 		line-width 10
+		line-join  miter-round
+		line-cap   2
 		pen red
 		shape [
 			move     0x240
@@ -365,15 +555,43 @@ examples: [
 		]
 		pen blue line-width 5
 		shape [
-			move    0x240
+			move 0x240
 			qcurve 60x-80 120x240
-			qcurv 240x240 360x240 480x240 
+			qcurv 240x240 360x240 480x240
 		]
 		; Control points:
 		pen off fill 0.0.200.200
 		point-size 16 point 0x240 240x240 480x240
 	]
-	shape-qcurv-relative: [
+
+	%shape-hline-vline [
+		line-width 10
+		line-join  miter-round
+		line-cap   2
+		pen red
+		shape [
+			move 100x100 hline 380
+			move 100x150 hline 280
+			move 100x200 hline 180
+		]
+		pen blue
+		shape [
+			move 380x100 vline 380
+			move 280x150 vline 280
+			move 180x200 vline 180
+		]
+	]
+
+	;-- AGG only -----------------------------------------------------------------
+
+	%triangle-block [
+		;; triangles from a block of pairs
+		pen off
+		fill 100.200.100.100
+		triangle :triangles
+	]
+
+	%shape-qcurv-relative [
 		fill off
 		line-width 10
 		pen red
@@ -394,25 +612,129 @@ examples: [
 		pen off fill 0.0.200.200
 		point-size 16 point 0x240 240x240 480x240
 	]
-	shape-vline-vline: [
-		line-width 10
-		line-join 'miter-round
-		line-cap   2
+
+	%shape-pentagram [
+		translate 240x240
+		pen green fill off line-width 6
+		shape :pentagram
+		scale 120%
 		pen red
-		shape [
-			move 100x100 hline 380
-			move 100x150 hline 280
-			move 100x200 hline 180
+		shape :pentagram
+	]
+
+	%push [
+		fill 200.0.0.128
+		point-size 480
+		point 240x0
+		line-width 5
+		box 10x10 470x470
+		push [
+			line-width 2
+			box 200x200 280x280 10
+			fill green line-width 10
+			skew 30x0 240x240
+			rotate 45 240x240
+			box 200x200 280x280 10
 		]
-		pen blue
-		shape [
-			move 380x100 vline 380
-			move 280x150 vline 280
-			move 180x200 vline 180
+		box 100x100 200x200 20
+	]
+
+	%rotate [
+		translate 100x100
+		push [
+			fill blue
+			box 30x30 130x130
+			rotate 25
+			fill gray
+			box 30x30 130x130
+		]
+		push [
+			fill blue
+			box 150x30 250x130
+			rotate 25 200x80 ;; around the box's center
+			fill gray
+			box 150x30 250x130
 		]
 	]
 
-	anti-alias: [
+	%skew [
+		fill 200.0.0.100
+		box 140x140 340x340
+		skew 20 240x240     ;; x only
+		fill 0.0.200.100
+		box 140x140 340x340
+		reset-matrix
+		skew 0x20 240x240   ;; y only
+		fill 0.200.0.100
+		box 140x140 340x340
+	]
+
+	%transform [
+		line-width 3
+		pen red
+		fill off
+		transform 30 1 1 240x240
+		box -100x-100 100x100
+		push [
+			reset-matrix
+			pen green
+			box 140x140 340x340
+			transform 240x240 60 1 1 0x0
+			pen blue
+			box 140x140 340x340
+		]
+		box -50x-50 50x50
+		rotate -30 240x240
+		fill gold
+		box -20x-20 20x20
+	]
+
+	%matrix [
+		line-width 3
+		pen red
+		push [
+			matrix :rotate-45-around-center
+			fill 100.200.200.50
+			box 40x40 440x440
+		]
+		fill off
+		matrix [0.866025 0.5 -0.5 0.866025 240 240]
+		box -100x-100 100x100
+		push [
+			reset-matrix
+			pen green
+			box 140x140 340x340
+			matrix [0.5 0.866025 -0.866025 0.5 327.846097 -87.846097]
+			pen blue
+			box 140x140 340x340
+		]
+		box -50x-50 50x50
+		rotate -30 240x240
+		fill gold
+		box -20x-20 20x20
+	]
+
+	%invert-matrix [
+		line-width 5 fill none     ;; thick outline only (no fill) for clear edges
+		pen red                    ;; the original box
+		rectangle 190x190 100x100  ;; top-left 190x190, size 100x100
+		translate 100x100          ;; moves the following drawing right and down
+		pen orange
+		rectangle 190x190 100x100  ;; drawn at 290x290
+		invert-matrix              ;; replaces the matrix with its inverse (a -100x-100 translation)
+		pen blue
+		rectangle 190x190 100x100  ;; drawn at 90x90
+	]
+
+	%rectangle [
+		fill 100.200.200.100
+		rect 100x100 200x200       ;; top-left and size
+		rectangle 100x100 300x300  ;; the same as rect
+		fill 200.200.100.100 pen red
+		box  100x100 200x200       ;; top-left and bottom-right
+	]
+
+	%anti-alias [
 		line-width 5
 		translate 10x0 anti-alias 0.0  line 0x0 200x480
 		translate 10x0 anti-alias 0.5  line 0x0 200x480
@@ -442,121 +764,23 @@ examples: [
 		anti-alias 0.1 circle 120x120 100
 	]
 
-	rotate: [
-		translate 100x100
-		push [
-			fill blue
-			box 30x30 130x130
-			rotate 25
-			fill gray
-			box 30x30 130x130
-		]
-		push [
-			fill blue
-			box 150x30 250x130
-
-			;rotate 25 200x80 ;can be written like:
-			translate 200x80 rotate 25 translate -200x-80
-
-			fill gray
-			box 150x30 250x130
-		]
-	]
-	transform: [
-		line-width 3
-		pen red 
-		fill off
-		transform 30 1 1 240x240
-		box -100x-100 100x100
-		push [
-			reset-matrix
-			pen green
-			box 140x140 340x340
-			transform 240x240 60 1 1 0x0
-			pen blue
-			box 140x140 340x340
-		]
-		box -50x-50 50x50
-		rotate -30 240x240
-		fill gold
-		box -20x-20 20x20
-	]
-	matrix: [
-		line-width 3
-		pen red
-		push [
-			matrix :rotate-45-around-center
-			fill 100.200.200.50
-			box 40x40 440x440
-		]
-		fill off
-		matrix [0.866025 0.5 -0.5 0.866025 240 240]
-		box -100x-100 100x100
-		push [
-			reset-matrix
-			pen green
-			box 140x140 340x340
-			matrix [0.5 0.866025 -0.866025 0.5 327.846097 -87.846097]
-			pen blue
-			box 140x140 340x340
-		]
-		box -50x-50 50x50
-		rotate -30 240x240
-		fill gold
-		box -20x-20 20x20
+	%blend-clear [
+		scale 50%          ;; the scale does not change fill-all
+		fill :texture      ;; an image as the fill
+		fill-all           ;; fills the whole target
+		reset-matrix
+		fill gray
+		blend 'clear       ;; a transparent hole...
+		circle 240x240 200 ;; ...in the shape of a circle
 	]
 
-	rectangle: [
-		fill 100.200.200.100
-		rect 100x100 200x200
-		rectangle 100x100 300x300
-		fill 200.200.100.100 pen red
-		box  100x100 200x200
-	]
-
-	invert-matrix: [
-		line-width 5 fill none     ;; Thick outline only (no fill) for clear edges
-		pen red                    ;; Red pen: original box
-		rectangle 190x190 100x100  ;; Top-left 190x190, size 100x100 (identity matrix → screen 190x190)
-
-		translate 100x100          ;; Post-multiply translate(+100,+100): shifts subsequent drawing right/down
-		pen orange
-		rectangle 190x190 100x100  ;; Logical top-left 190x190 → screen 290x290
-
-		invert-matrix              ;; Post-multiply inverse of current matrix: applies -100x-100 translation overall
-		pen blue
-		rectangle 190x190 100x100  ;; Logical top-left 190x190 → screen 90x90 (shifted top-left from original)
-	]
-
-
-	blend-clear: [
-		scale 50%          ;; Apply 50% scaling to test it doesn't affect fill-all
-		fill :texture      ;; Use image as fill style
-		fill-all           ;; Completely fill the entire drawing target
-		reset-matrix       ;; Reset the transformation matrix
-		fill gray          ;; Set fill color to gray
-		blend 'clear       ;; Apply CLEAR blend mode
-		circle 240x240 200 ;; Draw circle (creates transparent hole in textured image)
-	]
-
-	image: [
+	%image [
 		image :gnome 0x0
 		image :gnome 250x0 50%
 		image :gnome 250x125 50x50
 	]
 
-	image-alpha: [
-		alpha 30%
-		image :texture 0x0
-		alpha 60%
-		image :texture 40x40 400x400
-		alpha 100%
-		image :texture 80x80 320x320
-		blend 'clear
-		fill black
-		circle 240x240 200
-	]
-	image-fill: [
+	%image-fill [
 		alpha 30%
 		image :texture 0x0
 		alpha 100%
@@ -565,56 +789,30 @@ examples: [
 		scale 50%
 		circle 240x240 200
 	]
-
-	image-blend-1: [
-		clear-all
-		scale 0.5
-		translate 30x30
-		blend 'source-copy      image :fish  0x0 100%
-		blend 'source-over      image :gnome 0x0 100%
-		translate 140x0
-		blend 'source-copy      image :fish  0x0 100%
-		blend 'source-copy      image :gnome 0x0 100%
-		translate 140x0
-		blend 'source-copy      image :fish  0x0 100%
-		blend 'source-in        image :gnome 0x0 100%
-
-	   translate -280x140
-	   blend 'source-copy      image :fish  0x0
-	   blend 'source-out       image :gnome 0x0
-	   translate 140x0
-	   blend 'source-copy      image :fish  0x0
-	   blend 'source-atop      image :gnome 0x0
-	   translate 140x0
-	   blend 'source-copy      image :fish  0x0
-	   blend 'destination-over image :gnome 0x0
-
-	   translate -280x140
-	   blend 'source-copy      image :fish  0x0
-	   blend 'destination-in   image :gnome 0x0
-	   translate 140x0
-	   blend 'source-copy      image :fish  0x0
-	   blend 'destination-out  image :gnome 0x0
-	   translate 140x0
-	   blend 'source-copy      image :fish  0x0
-	   blend 'destination-atop image :gnome 0x0
-	]
-]
-
+] ;examples
 
 precode: [
-	shape: [
-		;; preprocessed shape path
+	%shape-2 [
+		; preprocessed shape path
+		my-shape: [
+			move 100x300 arc  380x300 100 150 0 sweep close
+			move 100x330 line 380x330
+		]
+	]
+	%shape-pentagram [
+		; preprocessed shape path
 		pentagram: [
-			move 0x-150        ;; Top point
-			line-by 88x271     ;; To bottom-right
-			line-by -231x-167  ;; To left
-			line-by 286x0      ;; To right
-			line-by -231x167   ;; To bottom-left
-			line-by 88x-271    ;; Back to top
+			move 0x-150        ;; top point
+			line-by 88x271     ;; to bottom-right
+			line-by -231x-167  ;; to left
+			line-by 286x0      ;; to right
+			line-by -231x167   ;; to bottom-left
+			line-by 88x-271    ;; back to top
 		]
 	]
 ]
+
+
 
 make-dir %assets/gen/
 page: make string! 20000
@@ -636,18 +834,19 @@ total-time: 0:0:0
 foreach [file code] examples [
 	out: rejoin [%assets/gen/ file %.png]
 	print [as-red "Drawing example:" as-green mold out]
-	try/except [
+	try/with [
 		code-init: none
-		if parse raw-src compose/deep [
-			thru (probe join mold file " [") copy code-draw to "^/^-]"
+		unless parse raw-src compose/deep [
+			thru (join mold file " [") copy code-draw to "^/^-]"
 			thru "precode:"
-			opt [thru (probe join mold file " [") copy code-init to "^/^-]"]
+			opt [thru (join mold file " [") copy code-init to "^/^-]"]
 			to end
 		][
-			replace/all code-draw "^-^-" "    "
-			name: uppercase/part form file 1
-			replace/all name #"-" #" "
+			do make error! join "Example not found in the source: " mold file
 		]
+		replace/all code-draw "^-^-" "    "
+		name: uppercase/part copy file 1
+		replace/all name #"-" #" "
 
 		append page rejoin [{^/^/### } name]
 		if code-init [
