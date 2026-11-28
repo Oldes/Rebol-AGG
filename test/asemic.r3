@@ -5,6 +5,9 @@ Rebol [
 		which looks like writing, but has no meaning. Every stroke is an ink
 		image bent along a random curve (`brush 'stretch`), so it is thin at
 		its ends and full in the middle, like a stroke of a pen or a brush.
+
+		The size of the image may be given on the command line:
+			r3 asemic.r3 1920x1080
 	}
 	file: %asemic.r3
 ]
@@ -89,31 +92,42 @@ word: func [letters [integer!] /local out p bar][
 
 ;-- page ------------------------------------------------------------------------
 
-page: 800x1000
+;; the size of the image, from the command line (like 1920x1080), or a page
+args: system/script/args
+page: any [
+	attempt [to pair! load either block? args [first args][args]]
+	800x1000
+]
+
+;; The writing is laid out for a page 1000 units high, and scaled to the
+;; image - so a wide image (a banner) gets longer lines, not a smaller hand.
+k: page/y / 1000
+size: page / k
 margin: 70
 
 cmds: compose [
-	;; the paper
-	fill radial 252.248.238 0 236.226.204 1 (page / 2) (page/x * 0.8)
+	;; the paper (in pixels, as fill-all does not use the matrix)
+	fill radial 252.248.238 0 236.226.204 1 (page / 2) (0.8 * max page/x page/y)
 	fill-all
 ]
+text: copy []
 
 ;; the title: one bigger, red word, centered
 w: word 6
 replace/all w/1 pen-thin pen-red
 replace/all w/1 pen-bold pen-red
-append cmds compose/deep [translate (as-pair page/x - (w/2 * 2.5) / 2 120) [scale 2.5 skew -10 [(w/1)]]]
+append text compose/deep [translate (as-pair size/x - (w/2 * 2.5) / 2 120) [scale 2.5 skew -10 [(w/1)]]]
 
 ;; the lines of text
 y: 210
-while [y < (page/y - 140)][
+while [y < (size/y - 140)][
 	x: margin + either y = 210 [40][0]           ;; the first line indented
 	slant: rnd -16 -6                            ;; each line written a bit differently
-	while [x < (page/x - margin - 60)][
+	while [x < (size/x - margin - 60)][
 		w: word 2 + random 6
-		if x + w/2 > (page/x - margin) [break]    ;; no room for it
+		if x + w/2 > (size/x - margin) [break]    ;; no room for it
 		base: y + (3 * sine x / 2)               ;; the line wanders a little
-		append cmds compose/deep [translate (as-pair x base) [skew (slant) [(w/1)]]]
+		append text compose/deep [translate (as-pair x base) [skew (slant) [(w/1)]]]
 		x: x + w/2 + rnd 14 26                   ;; and the space between words
 	]
 	y: y + 54
@@ -121,14 +135,17 @@ while [y < (page/y - 140)][
 ]
 
 ;; a signature: one long flourish, and a dot after it
-append cmds compose/deep [
+append text compose/deep [
 	brush (pen-bold) 'stretch [
-		move  (as-pair page/x - 330 page/y - 60)
-		curve (as-pair page/x - 300 page/y - 130) (as-pair page/x - 240 page/y + 10) (as-pair page/x - 200 page/y - 70)
-		curv  (as-pair page/x - 120 page/y - 20 ) (as-pair page/x - 90 page/y - 80)
+		move  (as-pair size/x - 330 size/y - 60)
+		curve (as-pair size/x - 300 size/y - 130) (as-pair size/x - 240 size/y + 10) (as-pair size/x - 200 size/y - 70)
+		curv  (as-pair size/x - 120 size/y - 20 ) (as-pair size/x - 90 size/y - 80)
 	]
-	brush (blot) [move (as-pair page/x - 70 page/y - 55)]
+	brush (blot) [move (as-pair size/x - 70 size/y - 55)]
 ]
+
+;; the writing, scaled to the image
+append cmds compose/only [scale (k) (text)]
 
 img: agg/draw page cmds
 attempt [
