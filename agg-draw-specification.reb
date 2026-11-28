@@ -17,7 +17,7 @@ fill-pen: [
         tuple!  "RGBA color value"
         logic!  "true=enabled false=disabled"
         none!   "Disabled"
-        image!  "Image pattern, with premultiplied alpha (see `premultiply`)"
+        image!  "Image pattern, repeated from the origin; with premultiplied alpha (see `premultiply`)"
         [
             "Gradient"
             type   ['linear 'radial 'conic "Gradient type"]

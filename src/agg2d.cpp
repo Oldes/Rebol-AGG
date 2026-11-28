@@ -1446,11 +1446,11 @@ void Agg2D::drawPath(int flags)
         m_rasterizer.add_path(m_pathTransform);
         if (m_fillType == Agg2D::RTImage)
         {
-            double parl[6];
-            m_transform.store_to(parl);  // Screen transform for image coords
-            //printf("p: %f %f %f %f %f %f\n", parl[0], parl[1], parl[2], parl[3], parl[4], parl[5]);
-            //transformImagePath(m_img_fill, parl);
-            transformImagePath(m_img_fill, 0,0,m_img_fill.width(), m_img_fill.height(),0,0,m_img_fill.width(), m_img_fill.height());
+            // The image is repeated from the origin of the current coordinates.
+            // NOTE: it used to extend only its edge pixels beyond the image.
+            double w = m_img_fill.width(), h = m_img_fill.height();
+            double parl[6] = { 0, 0, w, 0, w, h };
+            renderImage(m_img_fill, 0, 0, int(w), int(h), parl, true);
         }
         else if (m_fillType == Agg2D::RTGradientLinear) {
             agg::gradient_x gradientFunction;
@@ -1811,15 +1811,28 @@ public:
     //! JME - this is where the bulk of the changes have taken place.
     template<class BaseRenderer, class Interpolator>
     static void renderImage(Agg2D& gr, const Agg2D::Image& img,
-                            BaseRenderer& renBase, Interpolator& interpolator)
+                            BaseRenderer& renBase, Interpolator& interpolator, bool tile)
     {
 		//! JME - have not quite figured which part of this is not const-correct
 		// hence the cast.
 		Agg2D::Image& imgc = const_cast<Agg2D::Image&>(img);
 		Agg2D::PixFormat img_pixf(imgc.renBuf);
-		typedef agg::image_accessor_clone<Agg2D::PixFormat> img_source_type;
-		img_source_type source(img_pixf);
+		if (tile) {
+			// pixels beyond the edges repeat the image
+			agg::image_accessor_wrap<Agg2D::PixFormat, agg::wrap_mode_repeat, agg::wrap_mode_repeat> source(img_pixf);
+			renderImageFrom(gr, source, renBase, interpolator);
+		}
+		else {
+			// pixels beyond the edges are the edge pixels
+			agg::image_accessor_clone<Agg2D::PixFormat> source(img_pixf);
+			renderImageFrom(gr, source, renBase, interpolator);
+		}
+    }
 
+    template<class BaseRenderer, class Interpolator, class img_source_type>
+    static void renderImageFrom(Agg2D& gr, img_source_type& source,
+                                BaseRenderer& renBase, Interpolator& interpolator)
+    {
         SpanConvImageBlend blend(gr.m_imageBlendMode, gr.m_imageBlendColor);
         if (gr.m_imageFilter == Agg2D::NoFilter)
         {
@@ -1930,7 +1943,7 @@ void Agg2D::render(FontRasterizer& ras, FontScanline& sl)
 
 //------------------------------------------------------------------------
 void Agg2D::renderImage(const Image& img, int x1, int y1, int x2, int y2,
-                        const double* parl)
+                        const double* parl, bool tile)
 {
     agg::trans_affine mtx((double)x1,
                           (double)y1,
@@ -1949,11 +1962,11 @@ void Agg2D::renderImage(const Image& img, int x1, int y1, int x2, int y2,
     if(m_blendMode == BlendAlpha)
     {
 		// JME audit -
-        Agg2DRenderer::renderImage(*this,img, m_renBasePre, interpolator);
+        Agg2DRenderer::renderImage(*this,img, m_renBasePre, interpolator, tile);
     }
     else
     {
-        Agg2DRenderer::renderImage(*this,img, m_renBaseCompPre, interpolator);
+        Agg2DRenderer::renderImage(*this,img, m_renBaseCompPre, interpolator, tile);
     }
 }
 

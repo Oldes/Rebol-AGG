@@ -1226,6 +1226,29 @@ half: make image! reduce [2x2 255.0.0.128]   ;; straight alpha
 	draw 4x4 [fill half box 0x0 4x4]
 	half == copy-of
 ]
+
+;; An image fill repeats the image, like in the Blend2D extension, starting at
+;; the origin of the current coordinates.
+;; NOTE: it used to repeat only its edge pixels beyond the image.
+rb: make image! [2x1 0.0.0]  rb/1: 255.0.0  rb/2: 0.0.255
+--test-- "an image fill repeats the image" [
+	d: draw 8x2 [pen off fill rb box 0x0 8x2]
+	all [(px d 0 0) == 255.0.0  (px d 3 0) == 0.0.255  (px d 4 0) == 255.0.0  (px d 7 1) == 0.0.255]
+]
+--test-- "an image fill starts at the origin" [
+	d: draw 8x2 [pen off translate 1x0 fill rb box -1x0 8x2]
+	all [(px d 1 0) == 255.0.0  (px d 2 0) == 0.0.255  (px d 0 0) == 0.0.255  (px d 5 0) == 255.0.0]
+]
+--test-- "an image fill follows the scale" [
+	;; filtered, so only mostly red or blue: each texel is 4 pixels wide
+	d: draw 16x4 [pen off scale 4 fill rb box 0x0 4x1]
+	r?: func [t] [t/1 > (t/3 + 128)]  b?: func [t] [t/3 > (t/1 + 128)]
+	all [r? px d 1 2  b? px d 5 2  r? px d 9 2  b? px d 13 2]
+]
+--test-- "a blit does not repeat the image" [
+	d: draw 8x2 [clear-all image rb 0x0 4x2]
+	all [255 == pa d 3 0  0 == pa d 4 0]
+]
 --test-- "the same blit gives the same result twice" [
 	pre: premultiply copy half
 	a: draw 4x4 [image pre 0x0]

@@ -606,7 +606,9 @@ private:
 
     void addLine(double x1, double y1, double x2, double y2);
     void updateRasterizerGamma();
-    void renderImage(const Image& img, int x1, int y1, int x2, int y2, const double* parl);
+    // `tile`: repeat the image beyond its edges (an image fill), else the
+    // edge pixels are extended (a blit).
+    void renderImage(const Image& img, int x1, int y1, int x2, int y2, const double* parl, bool tile=false);
 
     agg::rendering_buffer           m_rbuf;
     agg::rendering_buffer           m_rbuf_fill;
