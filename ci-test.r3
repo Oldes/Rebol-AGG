@@ -1189,6 +1189,28 @@ either test-font [
 	--test-- "a font as a local path string at its position" [
 		(text-ink test-font) == (text-ink next join "X" to-local-file test-font)
 	]
+	;; Like in the Blend2D extension, a text is filled with the current fill
+	;; (black at first, and even when the filling is off) and never stroked.
+	;; NOTE: it used to be filled and stroked like a shape, so with no fill set
+	;; it was only outlined by the pen.
+	tx: func [code] [draw 60x40 compose [(code) font (test-font) text 5x32 30 "H"]]
+	--test-- "a text is black by default" [
+		(tx []) == (tx [pen off fill 0.0.0])
+	]
+	--test-- "a text is not stroked" [
+		(tx [pen 255.0.0 line-width 3 fill 0.0.0]) == (tx [pen off fill 0.0.0])
+	]
+	--test-- "a text is filled when the filling is off" [
+		(tx [fill 255.0.0 fill off]) == (tx [fill 255.0.0])
+	]
+	--test-- "a text with a gradient" [
+		d: tx [fill linear [255.0.0 0.0.255] 5x0 25x0]
+		;; the left stem is redder than the right one
+		(first px d 8 20) > (first px d 22 20)
+	]
+	--test-- "fill on uses black before any color" [
+		is? (px draw 8x8 [pen off fill on box 0x0 8x8] 4 4) 0.0.0
+	]
 	;; NOTE: a font which could not be loaded, and a text without a font, used
 	;; to draw nothing without a word - not even with a higher log level.
 	agg/set-log-level 2

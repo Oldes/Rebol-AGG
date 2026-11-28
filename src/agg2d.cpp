@@ -165,7 +165,7 @@ void Agg2D::attach(unsigned char* buf, unsigned width, unsigned height, int stri
     resetTransformations();
     lineWidth(1.0),
     lineColor(0,0,0);
-    fillColor(128,128,128); // used by `fill on`
+    fillColor(0,0,0);       // used by `fill on` and by text
     noFill();               // nothing is filled until a fill is set
     textAlignment(AlignLeft, AlignBottom);
     clipBox(0, 0, width, height);
@@ -1164,7 +1164,13 @@ void Agg2D::text(double x, double y, const char* str, bool roundOff, double ddx,
                 m_path.remove_all();
                 //m_path.add_path(tr, 0, false);
 				m_path.concat_path(tr,0); // JME
-                drawPath(FillAndStrokeFlag);
+                // Like in Blend2D: filled with the current fill even when the
+                // filling is off, and never stroked.
+                // NOTE: it used to be filled and stroked like any shape.
+                bool hasFill = m_hasFill;
+                m_hasFill = true;
+                drawPath(FillFlag);
+                m_hasFill = hasFill;
             }
 
             if(glyph->data_type == agg::glyph_data_gray8)
