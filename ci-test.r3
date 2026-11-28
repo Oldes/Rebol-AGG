@@ -2048,11 +2048,19 @@ dot-at: [pen off fill 255.0.0 box 0x0 2x2]
 	(draw 16x16 compose/deep [translate 4x0 [translate 0x4 [(dot-at)] (dot-at)] (dot-at)])
 	== draw 16x16 compose/deep [push [translate 4x0 push [translate 0x4 (dot-at)] (dot-at)] (dot-at)]
 ]
---test-- "a block from a word is not a scope" [
-	;; (only a block written after the command is)
+--test-- "a scope from a variable" [
 	b: [box 0x0 2x2]
-	d: draw 16x16 [pen off fill 255.0.0 translate 8x8 b]
-	white? px d 9 9   ;; `b` is not a command, so it is skipped
+	a: draw 16x16 [pen off fill 255.0.0 translate 8x8 b box 0x0 2x2]
+	all [
+		a == draw 16x16 [pen off fill 255.0.0 translate 8x8 :b box 0x0 2x2]
+		a == draw 16x16 [pen off fill 255.0.0 translate 8x8 [box 0x0 2x2] box 0x0 2x2]
+		red? px a 9 9  red? px a 1 1
+	]
+]
+--test-- "a command after a transformation is not its scope" [
+	;; (`box` is a command name, so it is not taken as a variable)
+	d: draw 16x16 [pen off fill 255.0.0 translate 8x8 box 0x0 2x2]
+	all [red? px d 9 9  white? px d 1 1]
 ]
 
 ;;=============================================================================
@@ -2076,6 +2084,18 @@ group "draw: blocks and set-words between commands"
 --test-- "a block of commands from compose" [
 	cmds: [fill 255.0.0 box 0x0 8x8]
 	(draw 16x16 compose/only [pen off (cmds)]) == draw 16x16 [pen off fill 255.0.0 box 0x0 8x8]
+]
+--test-- "a block of commands from a variable" [
+	sq: [box 0x0 4x4]
+	all [
+		(draw 16x16 [pen off fill 255.0.0 sq translate 8x8 sq])
+		== draw 16x16 [pen off fill 255.0.0 box 0x0 4x4 translate 8x8 box 0x0 4x4]
+		(draw 16x16 [pen off fill 255.0.0 :sq]) == draw 16x16 [pen off fill 255.0.0 box 0x0 4x4]
+	]
+]
+--test-- "a variable which is not a block is not a command" [
+	n: 42
+	(draw 16x16 [pen off fill 255.0.0 n box 0x0 4x4]) == draw 16x16 [pen off fill 255.0.0 box 0x0 4x4]
 ]
 --test-- "set-words are skipped" [
 	(draw 16x16 [start: pen off fill 255.0.0 here: box 0x0 8x8 end:])

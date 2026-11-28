@@ -371,7 +371,20 @@ static void brush_along(Agg2D *gc, const Agg2D::Image &dab, agg::path_storage &p
 
 static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index);
 
-// The optional block after a transformation or a clip (as in Red): when it
+// A block of commands at the position: a block, or a word (which is not a
+// command) or a get-word whose value is a block - so a block of commands may
+// be kept in a variable and reused.
+static bool fetch_block(REBSER *cmds, REBCNT index, RXIARG *blk) {
+    REBCNT type = RL_GET_VALUE(cmds, index, blk);
+    if (type == RXT_BLOCK) return true;
+    if (type == RXT_GET_WORD || (type == RXT_WORD && !RL_FIND_WORD(Agg_cmd_words, blk->int32a))) {
+        return RXT_BLOCK == RL_GET_VALUE_RESOLVED(cmds, index, blk);
+    }
+    return false;
+}
+
+// The optional block after a transformation or a clip (as in Red; also from
+// a variable, see fetch_block): when it
 // is there, the commands in it are drawn with the new matrix (or clip) in an
 // isolated state, like in `push`, and the matrix and clip are restored after
 // it - so the transformation applies only to the block. Returns false when an
@@ -380,7 +393,7 @@ static bool scoped_block(Agg2D *gc, REBSER *cmds, REBCNT *index,
                          const Agg2D::Transformations &tr, const Agg2D::RectD &clip) {
     RXIARG blk;
     bool ok;
-    if (RXT_BLOCK != RL_GET_VALUE(cmds, *index, &blk)) return true; // none
+    if (!fetch_block(cmds, *index, &blk)) return true; // none
     (*index)++;
     gc->pushState();
     ok = process_draw(gc, (REBSER*)blk.series, blk.index);
@@ -412,12 +425,13 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
 
     //printf("index: %u, tail: %u\n", index, cmds->tail);
     while (index < cmds->tail) {
-        // Between the commands (as in Red): a block is drawn as if its
-        // commands were here (the state is not isolated, unlike in `push`),
-        // and a set-word only marks a position in the block, so it is skipped.
+        // Between the commands (as in Red): a block (also from a variable) is
+        // drawn as if its commands were here (the state is not isolated,
+        // unlike in `push`), and a set-word only marks a position in the
+        // block, so it is skipped.
         type = RL_GET_VALUE(cmds, index, &arg[0]);
         if (type == RXT_SET_WORD) { index++; continue; }
-        if (type == RXT_BLOCK) {
+        if (fetch_block(cmds, index, &arg[0])) {
             index++;
             if (!process_draw(gc, (REBSER*)arg[0].series, arg[0].index)) return false;
             continue;

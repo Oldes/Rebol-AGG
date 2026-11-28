@@ -16,7 +16,8 @@ Rebol [
 ;; Between the commands there may be blocks and set-words (as in Red): a block
 ;; is drawn as if its commands were written in its place (the state is not
 ;; isolated, unlike in `push`), and a set-word only marks a position in the
-;; block, so it is skipped.
+;; block, so it is skipped. The block may be kept in a variable: a word (which
+;; is not a command name) or a get-word whose value is a block is the same.
 
 ;- State Attributes (setup before drawing) -------------------------------------
 fill:
@@ -308,7 +309,7 @@ quad-by: [
 translate: [
     "Translate coordinate system by offset vector"
     offset [pair! "Translation vector (dx, dy)"]
-    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word" optional]
 ]
 scale: [
     "Scale coordinate system"
@@ -316,7 +317,7 @@ scale: [
         number! "Uniform scaling (sx=sy)"
         pair!   "Non-uniform scaling (sx, sy)"
     ]
-    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word" optional]
 ]
 skew: [
     "Apply skew/shear transformation"
@@ -325,13 +326,13 @@ skew: [
         number! "Skew angle sx in degrees (sy is 0)"
     ]
     pivot [pair! "Optional pivot point for skew, in the current coordinates" optional]
-    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word" optional]
 ]
 rotate: [
     "Apply rotation transformation"
     angle  [number! "Rotation angle in degrees (auto-converted to radians)"]
     center [pair!   "Optional rotation center/pivot, in the current coordinates" optional]
-    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word" optional]
 ]
 transform: [
     "Apply affine transformation relative to optional center"
@@ -341,7 +342,7 @@ transform: [
     scale-x   [number! "X scale factor"]
     scale-y   [number! "Y scale factor"]
     translate [pair!   "Translation offset"]
-    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word" optional]
 ]
 
 matrix: [
@@ -368,7 +369,7 @@ clip: [
         none!  "The whole image again (with off; no bottom-right follows)"
     ]
     bottom-right [pair! "Bottom-right clip corner"]
-    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`" optional]
+    commands [block! "Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word" optional]
 ]
 clear: [
     "Make a rectangle transparent (like an eraser), through the matrix and within the clip area; the fill, pen, alpha and blend mode are not used"

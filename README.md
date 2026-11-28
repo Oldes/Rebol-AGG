@@ -50,7 +50,7 @@ An invalid command (an unknown word, or arguments which do not fit) is skipped, 
 
 A keyword argument (written here as 'word) is a word or a lit-word: `butt` and `'butt` are the same. It is recognized before it would be evaluated, so a native or a variable named the same does not hide it. A word whose value is a keyword is also taken as that keyword; a get-word is always just its value. A word which is not a keyword valid at that position makes the command skipped.
 
-Between the commands there may be blocks and set-words (as in Red): a block is drawn as if its commands were written in its place (the state is not isolated, unlike in `push`), and a set-word only marks a position in the block, so it is skipped.
+Between the commands there may be blocks and set-words (as in Red): a block is drawn as if its commands were written in its place (the state is not isolated, unlike in `push`), and a set-word only marks a position in the block, so it is skipped. The block may be kept in a variable: a word (which is not a command name) or a get-word whose value is a block is the same.
 
 ## State Attributes (setup before drawing)
 
@@ -422,7 +422,7 @@ translate offset [commands]
 ```
 
 * `offset` `pair!` Translation vector (dx, dy)
-* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word
 
 ### `scale`
 
@@ -435,7 +435,7 @@ scale factors [commands]
 * `factors`
   * `number!` Uniform scaling (sx=sy)
   * `pair!` Non-uniform scaling (sx, sy)
-* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word
 
 ### `skew`
 
@@ -449,7 +449,7 @@ skew angles [pivot] [commands]
   * `pair!` Skew angles sx,sy in degrees
   * `number!` Skew angle sx in degrees (sy is 0)
 * `pivot` *(optional)* `pair!` Optional pivot point for skew, in the current coordinates
-* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word
 
 ### `rotate`
 
@@ -461,7 +461,7 @@ rotate angle [center] [commands]
 
 * `angle` `number!` Rotation angle in degrees (auto-converted to radians)
 * `center` *(optional)* `pair!` Optional rotation center/pivot, in the current coordinates
-* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word
 
 ### `transform`
 
@@ -478,7 +478,7 @@ transform [center] rotate scale-x scale-y translate [commands]
 * `scale-x` `number!` X scale factor
 * `scale-y` `number!` Y scale factor
 * `translate` `pair!` Translation offset
-* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word
 
 ### `matrix`
 
@@ -522,7 +522,7 @@ clip top-left bottom-right [commands]
   * `pair!` Top-left clip corner
   * `none!` The whole image again (with off; no bottom-right follows)
 * `bottom-right` `pair!` Bottom-right clip corner
-* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`
+* `commands` *(optional)* `block!` Drawn with it, and only them (as in Red): in an isolated state, like in `push`; also from a word (not a command name) or a get-word
 
 ### `clear`
 

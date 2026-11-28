@@ -894,23 +894,51 @@ draw 480x480 [
 ```rebol
 draw 480x480 [
     translate 100x100
-    push [
-    	fill blue
-    	box 30x30 130x130
-    	rotate 25
-    	fill gray
-    	box 30x30 130x130
-    ]
-    push [
-    	fill blue
-    	box 150x30 250x130
-    	rotate 25 200x80 ;; around the box's center
-    	fill gray
-    	box 150x30 250x130
-    ]
+    fill blue  box 30x30 130x130
+    rotate 25 [fill gray box 30x30 130x130]          ;; only the block is rotated
+    fill blue  box 150x30 250x130
+    rotate 25 200x80 [fill gray box 150x30 250x130]  ;; around the box's center
 ]
 ```
 ![](assets/gen/rotate.png)
+
+
+### Block variables
+```rebol
+; blocks of commands, reused
+petal: [ellipse -18x-110 36x96]
+flower: [
+    pen 120.40.80 line-width 3
+    fill 255.130.170
+    rotate   0 petal  rotate  30 petal  rotate  60 petal  rotate  90 petal
+    rotate 120 petal  rotate 150 petal  rotate 180 petal  rotate 210 petal
+    rotate 240 petal  rotate 270 petal  rotate 300 petal  rotate 330 petal
+    fill 255.210.80 circle 0x0 34   ;; (the matrix is not rotated here)
+]
+```
+```rebol
+== [
+    pen 120.40.80 line-width 3
+    fill 255.130.170
+    rotate 0 petal rotate 30 petal rotate 60 petal rotate 90 petal
+    rotate 120 petal rotate 150 petal rotate 180 petal rotate 210 petal
+    rotate 240 petal rotate 270 petal rotate 300 petal rotate 330 petal
+    fill 255.210.80 circle 0x0 34
+]
+```
+
+```rebol
+draw 480x480 [
+    ;; blocks of commands kept in variables (see the code above), and the
+    ;; transformations and clip which apply only to the block after them
+    fill 250.245.235 fill-all
+    translate 240x200 flower                ;; only the flower is moved
+    translate 90x400 [scale 0.4 flower]
+    translate 390x400 [scale 0.4 rotate 15 flower]
+    clip 190x320 240x480 [translate 240x400 [scale 0.4 flower]]   ;; its left half
+]
+```
+![](assets/gen/block-variables.png)
 
 
 ### Skew
