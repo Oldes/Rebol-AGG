@@ -51,12 +51,12 @@ extern "C" {
 #include <agg_path_storage.h>
 #include "agg2d.h"
 
-#ifdef _WIN32
-#include "agg_font_win32_tt.h"
-typedef agg::font_engine_win32_tt_int32 FontEngine;
-#else
+#ifdef AGG2D_USE_FREETYPE
 #include "agg_font_freetype.h"
 typedef agg::font_engine_freetype_int32 FontEngine;
+#else
+#include "agg_font_win32_tt.h"
+typedef agg::font_engine_win32_tt_int32 FontEngine;
 #endif
 
 #ifdef _WIN32

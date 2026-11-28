@@ -11,184 +11,165 @@ on:
 
 jobs:
   windows:
+    strategy:
+      fail-fast: true
     runs-on: windows-latest
+
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
 
     - name: Install Siskin Builder
-      uses: oldes/install-siskin@v0.21.2
+      uses: oldes/install-siskin@v0.23.4
+    - name: Set Siskin locations
+      shell: bash
+      run: |
+        tee -a "$GITHUB_ENV" <<EOF
+        SISKIN_TEMP=$RUNNER_TEMP/siskin
+        SISKIN_INSTALL=$GITHUB_WORKSPACE/deps
+        REBOL_MODULES_DIR=$GITHUB_WORKSPACE
+        EOF
 
-    - name: Build 32bit Rebol/AGG extension
-      run: ./siskin Rebol-AGG.nest -o ./agg-windows-x86.rebx --msvc agg-windows-x86
+    - name: Build 64bit static FreeType library
+      run: ./siskin Rebol-AGG.nest cmake-freetype-x64
 
-    - name: Build 64bit Rebol/AGG extension
-      run: ./siskin Rebol-AGG.nest -o ./agg-windows-x64.rebx --msvc agg-windows-x64
+    - name: Build 64bit static AGG library
+      run: ./siskin Rebol-AGG.nest cmake-agg-x64
 
-    - name: Install Rebol
-      uses: oldes/install-rebol@v3.21.0
+    - name: Build 64bit Rebol AGG extension
+      run: ./siskin Rebol-AGG.nest --msvc -o ./agg-windows-x64.rebx agg-windows-x64
+
+    - name: Test extension
+      run:  ./siskin --script ci-test.r3
+    - name: Test extension examples
+      run:  ./siskin --script test/examples.r3
+
+    ###############################################################################
+    # Collecting build artifacts...
+    - uses: actions/upload-artifact@v6
       with:
-        product: bulk
-
-    - name: Minimal Rebol/AGG extension test
-      run:  ./rebol3 ci-test.r3
-
-    - uses: actions/upload-artifact@v4
-      with:
-        name: Rebol-AGG-Windows-CI-${{github.run_id}}
+        name: Rebol-AGG-CI-windows-${{github.run_id}}
         path: ./*.rebx
+
+
+  macos-x64:
+    runs-on: macos-latest
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+
+    - name: Install Siskin Builder
+      uses: oldes/install-siskin@v0.23.4
+      with:
+        arch: aarch64
+    - name: Set Siskin locations
+      shell: bash
+      run: |
+        tee -a "$GITHUB_ENV" <<EOF
+        SISKIN_TEMP=$RUNNER_TEMP/siskin
+        SISKIN_INSTALL=$GITHUB_WORKSPACE/deps
+        REBOL_MODULES_DIR=$GITHUB_WORKSPACE
+        EOF
+
+    - name: Build 64bit static FreeType library
+      run: ./siskin Rebol-AGG.nest cmake-freetype-x64
+
+    - name: Build 64bit static AGG library
+      run: ./siskin Rebol-AGG.nest cmake-agg-x64
+
+    - name: Build 64bit Rebol AGG extension
+      run: ./siskin Rebol-AGG.nest --gzip -o ./agg-macos-x64.rebx agg-macos-x64
+
+    - name: Install Siskin Builder (Intel version)
+      uses: oldes/install-siskin@v0.23.4
+    - name: Test extension
+      run:  ./siskin --script ci-test.r3
+    - name: Test extension examples
+      run:  ./siskin --script test/examples.r3
+
+    ###############################################################################
+    # Collecting build artifacts...
+    - uses: actions/upload-artifact@v6
+      with:
+        name: Rebol-AGG-CI-macos-${{github.run_id}}
+        path: ./*.rebx.gz
+
+  macos-arm64:
+    runs-on: macos-latest
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+
+    - name: Install Siskin Builder
+      uses: oldes/install-siskin@v0.23.4
+      with:
+        arch: aarch64
+    - name: Set Siskin locations
+      shell: bash
+      run: |
+        tee -a "$GITHUB_ENV" <<EOF
+        SISKIN_TEMP=$RUNNER_TEMP/siskin
+        SISKIN_INSTALL=$GITHUB_WORKSPACE/deps
+        REBOL_MODULES_DIR=$GITHUB_WORKSPACE
+        EOF
+
+    - name: Build 64bit static FreeType library
+      run: ./siskin Rebol-AGG.nest cmake-freetype-arm64
+
+    - name: Build 64bit static AGG library
+      run: ./siskin Rebol-AGG.nest cmake-agg-arm64
+
+    - name: Build 64bit Rebol AGG extension
+      run: ./siskin Rebol-AGG.nest --gzip -o ./agg-macos-arm64.rebx agg-macos-arm64
+
+    - name: Test extension
+      run:  ./siskin --script ci-test.r3
+    - name: Test extension examples
+      run:  ./siskin --script test/examples.r3
+
+    ###############################################################################
+    # Collecting build artifacts...
+    - uses: actions/upload-artifact@v6
+      with:
+        name: Rebol-AGG-CI-macos-${{github.run_id}}
+        path: ./*.rebx.gz
+
 
   linux:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
 
     - name: Install Siskin Builder
-      uses: oldes/install-siskin@v0.21.2
-
-    - name: Install FreeType dev
-      run: sudo apt-get update && sudo apt-get install -y libfreetype6-dev
-
-    - name: Build 64bit Rebol/AGG extension
-      run: ./siskin Rebol-AGG.nest -o ./agg-linux-x64.rebx --gzip agg-linux-x64
-
-    - name: Install Rebol
-      uses: oldes/install-rebol@v3.21.0
-      with:
-        product: bulk
-
-    - name: Minimal Rebol/AGG extension test
-      run:  ./rebol3 ci-test.r3
-
-    - uses: actions/upload-artifact@v4
-      with:
-        name: Rebol-AGG-Linux-CI-${{github.run_id}}
-        path: ./*.gz
-
-  mac-arm64:
-    runs-on: macos-latest
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-
-    - name: Install Siskin Builder
-      uses: oldes/install-siskin@v0.21.2
-
-    - name: Install freetype
-      run: brew install freetype
-
-    - name: Build 64bit Rebol/AGG extension
-      run: ./siskin Rebol-AGG.nest -o ./agg-macos-arm64.rebx --gzip agg-macos-arm64
-
-    - name: Install Rebol
-      uses: oldes/install-rebol@v3.21.0
-      with:
-        arch: arm64
-        product: bulk
-
-    - name: Minimal Rebol/AGG extension test
-      run:  ./rebol3 ci-test.r3
-
-    - uses: actions/upload-artifact@v4
-      with:
-        name: Rebol-AGG-macOS-CI-${{github.run_id}}
-        path: ./*.gz
-
-  mac-x86_64:
-    runs-on: macos-latest
-    steps:
-    - uses: actions/checkout@v4
-    
-    - name: Install Intel Homebrew & deps
+      uses: oldes/install-siskin@v0.23.4
+    - name: Set Siskin locations
+      shell: bash
       run: |
-        arch -x86_64 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        echo "/usr/local/bin/brew" >> $GITHUB_PATH
-        arch -x86_64 /usr/local/bin/brew install freetype
-        ls -la /usr/local/include
-        ls -la /usr/local/opt
-   
-    - name: Install Siskin Builder
-      uses: oldes/install-siskin@v0.21.2
+        tee -a "$GITHUB_ENV" <<EOF
+        SISKIN_TEMP=$RUNNER_TEMP/siskin
+        SISKIN_INSTALL=$GITHUB_WORKSPACE/deps
+        REBOL_MODULES_DIR=$GITHUB_WORKSPACE
+        EOF
+
+    - name: Build 64bit static FreeType library
+      run: ./siskin Rebol-AGG.nest cmake-freetype-x64
+
+    - name: Build 64bit static AGG library
+      run: ./siskin Rebol-AGG.nest cmake-agg-x64
+
+    - name: Build 64bit Rebol AGG extension
+      run: ./siskin Rebol-AGG.nest --gzip -o ./agg-linux-x64.rebx agg-linux-x64
+
+    - name: Test extension
+      run:  ./siskin --script ci-test.r3
+    - name: Test extension examples
+      run:  ./siskin --script test/examples.r3
+
+    ###############################################################################
+    # Collecting build artifacts...
+    - uses: actions/upload-artifact@v6
       with:
-        arch: x86_64
-
-    - name: Build 64bit Rebol/AGG extension
-      run: arch -x86_64 ./siskin Rebol-AGG.nest -o ./agg-macos-x64.rebx --gzip agg-macos-x64
-    
-    - name: Verify
-      run: |
-        file ./agg-macos-x64.rebx  # x86_64 Mach-O
-        otool -L ./agg-macos-x64.rebx
-
-    - name: Install Rebol
-      uses: oldes/install-rebol@v3.21.0
-      with:
-        arch: x64
-        product: bulk
-
-    - name: Minimal Rebol/AGG extension test
-      run:  arch -x86_64 ./rebol3 ci-test.r3
-
-    - uses: actions/upload-artifact@v4
-      with:
-        name: Rebol-AGG-macOS-Intel-CI-${{github.run_id}}
-        path: ./*.gz
-
-#  Haiku-x86:
-#    runs-on: ubuntu-latest
-#    steps:
-#      - name: Checkout repository
-#        uses: actions/checkout@v4
-#
-#      - name: Login to Docker Hub
-#        uses: docker/login-action@v2
-#        with:
-#          username: ${{ secrets.DOCKER_HUB_USERNAME }}
-#          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
-#
-#      - name: Download Haiku Rebol-dev container
-#        run: docker pull docker.io/oldes/rebol-dev:haiku-x86
-#
-#      - name: Build all Rebol/AGG for Haiku OS x86
-#        run: docker run --rm -v $PWD:/siskin oldes/rebol-dev:haiku-x86 bash -c 'cd /siskin; rebol siskin.r3 Rebol-AGG.nest agg-haiku-x86'
-#
-#      - name: Compress result before uploading
-#        run: |
-#          sudo mv ./build/agg-haiku-x86.so ./agg-haiku-x86.rebx
-#          sudo gzip -9 ./agg-haiku-x86.rebx
-#
-#      - uses: actions/upload-artifact@v3
-#        with:
-#          name: Rebol-AGG-CI-${{github.run_id}}
-#          path: ./agg-*.gz
-#
-#  Haiku-x64:
-#    runs-on: ubuntu-latest
-#    steps:
-#      - name: Checkout repository
-#        uses: actions/checkout@v4
-#
-#      - name: Login to Docker Hub
-#        uses: docker/login-action@v2
-#        with:
-#          username: ${{ secrets.DOCKER_HUB_USERNAME }}
-#          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
-#
-#      - name: Download Haiku Rebol-dev container
-#        run: docker pull docker.io/oldes/rebol-dev:haiku-x64
-#
-#      - name: Build all Rebol/AGG for Haiku OS x64
-#        run: docker run --rm -v $PWD:/siskin oldes/rebol-dev:haiku-x64 bash -c 'cd /siskin; rebol siskin.r3 Rebol-AGG.nest agg-haiku-x64'
-#
-#      - name: Compress result before uploading
-#        run: |
-#          sudo mv ./build/agg-haiku-x64.so ./agg-haiku-x64.rebx
-#          sudo gzip -9 ./agg-haiku-x64.rebx
-#
-#      - uses: actions/upload-artifact@v3
-#        with:
-#          name: Rebol-AGG-CI-${{github.run_id}}
-#          path: ./agg-*.gz
-#
-#
+        name: Rebol-AGG-CI-linux-${{github.run_id}}
+        path: ./*.rebx.gz
+ 

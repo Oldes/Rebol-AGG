@@ -6,7 +6,7 @@
 github: @agg
 ;github: ghaerr/agg-2.6 ;/v1.0.0 ;= optional branch name
 ;github: coconut2015/agg-2.4
-
+github: freetype/freetype /VER-2-14-3
 
 version: 0.1.0 ;; clang allows only x.y.z version naming!
 
@@ -16,68 +16,154 @@ optimize: 2
 
 ;define: USE_TRACES
 
-;- generate the extension header, command table and README ---------------------
-;; Produces %src/gen-agg.h and %src/gen-agg.c from the declarative
-;; specification, and refreshes the reference sections of %README.md from the
-;; same file. The args must be a block - the generator reads the spec path as
-;; `first system/script/args`.
-do %make-extension.r3 [%src/agg.reb --readme]
-
 ;- options common for all Rebol extensions ----------------------
 #if Windows? [
+	define: TO_WINDOWS
 	define: _CRT_SECURE_NO_WARNINGS
 	define: _USE_MATH_DEFINES
-	define: TO_WINDOWS
-	upx:    on
-	strip:  on
+	set-env CMAKE_GEN: {-G "Visual Studio 17 2022"}
+]
+#if macOS?   [
+	define: TO_OSX
+	define: HAS_BOOL
+	set-env CMAKE_GEN: ""
 ]
 #if Linux? [
+	define: TO_LINUX
 	compiler: gcc
+	set-env CMAKE_GEN: ""
 ]
 
+define: ENDIAN_LITTLE
+;; Selects the amalgamated `rebol-extension.h` in the generated header.
+define: REB_EXT
+
+;; FreeType is built from source for each target (see `cmake-freetype`) and
+;; linked in statically - on every platform, so `font` always takes a font file.
+;; It is installed into $SISKIN_INSTALL_PREFIX, which the target sets.
 target-x86: [
+	;- On linux needs:  sudo apt install gcc-multilib g++-multilib
 	arch: x86
+	set ARCH_NAME: "x86"
+	set SISKIN_INSTALL_PREFIX: "$SISKIN_INSTALL/static/x86"
+	#if macOS?   [ fail "It is not possible to make 32bit build on macos" ]
+	#if Posix?   [
+		set CMAKE_ARCH: "-DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32"
+	]
+	#if Windows? [
+		set CMAKE_ARCH: "-A Win32"
+	]
 ]
 target-x64: [
 	arch: x64
+	set ARCH_NAME: "x64"
+	set SISKIN_INSTALL_PREFIX: "$SISKIN_INSTALL/static/x64"
 	defines: [
 		_FILE_OFFSET_BITS=64
-		__LP64__       ; has long (integer) 64 bits
+		__LP64__ ; has long (integer) 64 bits
 	]
+	#if Windows? [ set CMAKE_ARCH: "-A x64" ]
+	#if Posix?   [ set CMAKE_ARCH: ""]
 	#if macOS?   [
-		flag: "-arch x86_64"
-		set 'BREW_LIB     "/usr/local/lib"
-		set 'BREW_INCLUDE "/usr/local/include"
+		flags: ["-arch x86_64"]
+		set CMAKE_ARCH: [
+			"-DCMAKE_OSX_SYSROOT=macosx"
+			"-DCMAKE_OSX_ARCHITECTURES=x86_64"
+			"-DCMAKE_APPLE_SILICON_PROCESSOR=x86_64" ;; make CMake treat the build as x86_64, not the arm64 host
+			"-DCMAKE_OSX_DEPLOYMENT_TARGET=10.9"
+		]
 	]
 ]
 target-arm64: [
 	arch: arm64
-	#if Linux? [
-		flag: "-arch arm64"
-	]
-	#if macOS? [
-		flag: "-target arm64-apple-darwin"
-		set 'BREW_LIB     "/opt/homebrew/lib"
-		set 'BREW_INCLUDE "/opt/homebrew/include"
-	]
+	set ARCH_NAME: "arm64"
+	set SISKIN_INSTALL_PREFIX: "$SISKIN_INSTALL/static/arm64"
 	define: _FILE_OFFSET_BITS=64
-	define: __LP64__   ; has long (integer) 64 bits
+	define: __LP64__ ; has long (integer) 64 bits
 	define: __arm64__
-]
-target-armv7: [
-	arch: armv7
-	flag: "-march=armv7"
+	#if Posix? [
+		#either macOS? [
+			flags: "-target arm64-apple-darwin"
+			set CMAKE_ARCH: [
+				"-DCMAKE_OSX_SYSROOT=macosx"
+				"-DCMAKE_OSX_ARCHITECTURES=arm64"
+				"-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"
+			]
+		][
+			;- Needs:  sudo apt install gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+			set CMAKE_ARCH: [
+				"-DCMAKE_SYSTEM_NAME=Linux"
+				"-DCMAKE_SYSTEM_PROCESSOR=aarch64"
+				"-DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc"
+				"-DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++"
+			]
+		]
+	]
+	#if Windows? [
+		set CMAKE_ARCH: "-A arm64"
+	]
 ]
 ;----------------------------------------------------------------
+
+;- FreeType static library -------------------------------------
+;; Only what the font engine needs: the optional compressed-font and
+;; colour-glyph dependencies are disabled, so nothing is searched for on the
+;; build machine. PIC, because it is linked into a shared library.
+cmake-freetype: [
+	set CMAKE_COMMON: [
+		"-DCMAKE_BUILD_TYPE=Release"
+		"-DCMAKE_VERBOSE_MAKEFILE=OFF"
+		"-DCMAKE_POSITION_INDEPENDENT_CODE=ON"
+		"-DBUILD_SHARED_LIBS=OFF"
+		"-DFT_DISABLE_ZLIB=TRUE"
+		"-DFT_DISABLE_BZIP2=TRUE"
+		"-DFT_DISABLE_PNG=TRUE"
+		"-DFT_DISABLE_HARFBUZZ=TRUE"
+		"-DFT_DISABLE_BROTLI=TRUE"
+		"-DCMAKE_INSTALL_PREFIX=$SISKIN_INSTALL_PREFIX"
+	;- Above defined based on target
+		"$CMAKE_ARCH"
+	]
+	cmd "cmake --fresh -B $SISKIN_TEMP/freetype-$ARCH_NAME $CMAKE_GEN -S freetype $CMAKE_COMMON"
+	cmd "cmake --build    $SISKIN_TEMP/freetype-$ARCH_NAME --config release -j 8"
+	cmd "cmake --install  $SISKIN_TEMP/freetype-$ARCH_NAME --config release"
+]
+
+;- AGG library (cmake) - not needed by the extension ------------
+;; The extension compiles the AGG sources it needs itself; this builds the
+;; library on its own (with its examples on Windows). It finds the static
+;; FreeType of the same target through CMAKE_PREFIX_PATH.
+cmake-agg: [
+	set CMAKE_COMMON: [
+		"-DCMAKE_BUILD_TYPE=Release"
+		"-DCMAKE_VERBOSE_MAKEFILE=OFF"
+		"-DCMAKE_POSITION_INDEPENDENT_CODE=ON"
+		"-DCMAKE_PREFIX_PATH=$SISKIN_INSTALL_PREFIX"
+		"-DCMAKE_INSTALL_PREFIX=$SISKIN_INSTALL_PREFIX"
+		"-Dagg_USE_FREETYPE:BOOL=ON"  ;; the font_freetype library, which agg2d links...
+		"-Dagg_USE_AGG2D:BOOL=ON"
+		"-Dagg_USE_AGG2D_FREETYPE:BOOL=ON" ;; ...when it uses FreeType (else win32_tt)
+		"-Dagg_BUILD_EXAMPLES=OFF"
+	;- Above defined based on target
+		"$CMAKE_ARCH"
+	]
+	cmd "cmake --fresh -B $SISKIN_TEMP/agg-$ARCH_NAME $CMAKE_GEN -S agg/agg-src $CMAKE_COMMON"
+	cmd "cmake --build    $SISKIN_TEMP/agg-$ARCH_NAME --config release -j 8"
+	cmd "cmake --install  $SISKIN_TEMP/agg-$ARCH_NAME --config release"
+]
+
+;- the extension -----------------------------------------------
 r3-extension: [
 	flags:  shared
-
-	include: %agg/agg-src/include/
-;	include: %agg/agg-src/agg2d/
-
 	strip:  on
 
-	files: [
+	include: %$SISKIN_INSTALL_PREFIX/include/agg/
+	include: %$SISKIN_INSTALL_PREFIX/include/freetype2/
+	include: %$SISKIN_INSTALL_PREFIX/include/agg/fontfreetype/
+	library: [%$SISKIN_INSTALL_PREFIX/lib/ %aggfontfreetype %agg %freetype]
+	define:  AGG2D_USE_FREETYPE
+
+	files: only [
 		%src/agg.c
 		%src/gen-agg.c
 		%src/agg-utils.c
@@ -86,24 +172,18 @@ r3-extension: [
 		%src/agg-commands-path.cpp
 		%src/agg-commands-image.c
 		%src/agg-commands-log.c
-		;; A scratch pad for native experiments; enable it here and in the
-		;; `commands:` block of %src/agg.reb at the same time.
-		;%src/agg-commands-test.cpp
 	]
-	define: ENDIAN_LITTLE
-
-	;; The extension sources are built out of the Rebol tree, so the generated
-	;; header includes the amalgamated `rebol-extension.h`.
-	define: REB_EXT
 	#if macOS? [
-		lflags:  [-dynamiclib]
-		flag:    -mmacosx-version-min=10.9
 		compiler: clang
+		lflag:  "-dynamiclib"
+		cflag:  "-mmacosx-version-min=10.9"
+		;; Export only the extension entry points (FreeType is linked in).
+		lflag: "-Wl,-exported_symbol,_RX_Init -Wl,-exported_symbol,_RX_Quit -Wl,-exported_symbol,_RX_Call -Wl,-exported_symbol,_RX_Abi"
+		lflag: "-Wl,-dead_strip"
 	]
 	#if Posix? [
 		cflags: [-fPIC -pthread -fno-common]
-		libraries: [%pthread]
-		define: AGG2D_USE_FREETYPE
+		libraries: [%pthread %stdc++ %m]
 
 		;; Export only RX_Init/RX_Quit/RX_Call/RX_Abi. Everything else stays
 		;; private to the library - AGG is compiled in statically, and its
@@ -114,43 +194,27 @@ r3-extension: [
 		;; API_EXPORT (default visibility) - so only they stay visible.
 		flag: "-fvisibility=hidden"
 	]
+	#if Linux? [
+		cflags: -std=c++11
+		;; The visibility flag does not reach the static FreeType, so its
+		;; symbols are kept out of the export table here.
+		lflag: "-Wl,--exclude-libs,ALL"
+		lflag: "-Wl,--gc-sections"
+		;; A symbol missing from the libraries fails the build, not the
+		;; loading of the extension (a shared library may be left with
+		;; undefined symbols otherwise).
+		lflag: "-Wl,-z,defs"
+	]
 	#if Windows? [
 		upx: on
 	]
-	#if Linux? [
-		;compiler: g++
-		cflags: -std=c++11
-	]
 
-	files: [
-		%agg/agg-src/src/agg_arc.cpp
-		%agg/agg-src/src/agg_rounded_rect.cpp
-		%agg/agg-src/src/agg_curves.cpp
-		%agg/agg-src/src/agg_bezier_arc.cpp
-		%agg/agg-src/src/agg_trans_affine.cpp
-		%agg/agg-src/src/agg_vcgen_stroke.cpp
-
-		%agg/agg-src/src/agg_image_filters.cpp
-		%agg/agg-src/src/agg_sqrt_tables.cpp
-	]
-	#either Windows? [
-		include: %agg/agg-src/font_win32_tt/
-		file:    %agg/agg-src/font_win32_tt/agg_font_win32_tt.cpp
-	][
-		#either macOS? [
-			include: %"$BREW_INCLUDE/freetype2/"
-			library: %"$BREW_LIB/"
-		][
-			include: %/usr/include/freetype2/
-			include: %/usr/local/include/freetype2/
-			library: %/usr/local/lib/
-		]
-		library: %freetype
-		include: %agg/agg-src/font_freetype/
-		file:    %agg/agg-src/font_freetype/agg_font_freetype.cpp
-		
-		library: %stdc++
-	]
+	;- generate the extension header, command table and README -----------------
+	;; Produces %src/gen-agg.h and %src/gen-agg.c from the declarative
+	;; specification, and refreshes the reference sections of %README.md from the
+	;; same file. The args must be a block - the generator reads the spec path as
+	;; `first system/script/args`.
+	do %make-extension.r3 [%src/agg.reb --readme]
 ]
 
 agg-src: [
@@ -175,30 +239,13 @@ tutorial-src: [
 ]
 
 eggs: [
-	"cmake AGG" [
-		name: %cmake-agg
-		#either Posix? [
-			cmd [
-				"cmake -B $SISKIN_TEMP/agg -S agg/agg-src"
-				"-DCMAKE_VERBOSE_MAKEFILE=ON"
-				"-DCMAKE_BUILD_TYPE=Release"
-				"-Dagg_BUILD_EXAMPLES=OFF"
-				"-Dagg_USE_AGG2D:BOOL=OFF"
-				"-Dagg_USE_AGG2D_FREETYPE:BOOL=ON"
-			]
-		][
-			cmd [
-				"cmake -B $SISKIN_TEMP/agg -S agg/agg-src"
-				"-DCMAKE_VERBOSE_MAKEFILE=ON"
-				"-DCMAKE_BUILD_TYPE=Release"
-				"-Dagg_BUILD_EXAMPLES=ON"
-				"-Dagg_USE_AGG2D:BOOL=ON"
-				"agg_USE_AGG2D_FREETYPE:BOOL=OFF"
-			]
-		]
-		cmd "cmake --build   $SISKIN_TEMP/agg --config release -j 8"
-		cmd "cmake --install $SISKIN_TEMP/agg --prefix $SISKIN_INSTALL"
-	]
+	"Cmake FreeType static - x86"   [ name: %cmake-freetype-x86   :target-x86   :cmake-freetype ]
+	"Cmake FreeType static - x64"   [ name: %cmake-freetype-x64   :target-x64   :cmake-freetype ]
+	"Cmake FreeType static - arm64" [ name: %cmake-freetype-arm64 :target-arm64 :cmake-freetype ]
+	"Cmake AGG - x86"   [ name: %cmake-agg-x86   :target-x86   :cmake-agg ]
+	"Cmake AGG - x64"   [ name: %cmake-agg-x64   :target-x64   :cmake-agg ]
+	"Cmake AGG - arm64" [ name: %cmake-agg-arm64 :target-arm64 :cmake-agg ]
+
 	#if Windows? [
 		"Rebol AGG extension: win32_x86" [
 			name: %agg-windows-x86
@@ -210,11 +257,13 @@ eggs: [
 			:target-x64
 			:r3-extension
 		]
+		"Rebol AGG extension: win32_arm64" [
+			name: %agg-windows-arm64
+			:target-arm64
+			:r3-extension
+		]
 	]
 	#if macOS? [
-		;@@ Now it depends on Freetype installed thru homebrew.
-		;@@ So only the native host target will work!!!
-
 		"Rebol AGG extension: macos_x64" [
 			name: %agg-macos-x64
 			:target-x64
@@ -227,7 +276,12 @@ eggs: [
 		]
 	]
 	#if Linux? [
-		"Rebol AGG extension:linux_x64" [
+		"Rebol AGG extension: linux_x86" [
+			name: %agg-linux-x86
+			:target-x86
+			:r3-extension
+		]
+		"Rebol AGG extension: linux_x64" [
 			name: %agg-linux-x64
 			:target-x64
 			:r3-extension
@@ -237,12 +291,8 @@ eggs: [
 			:target-arm64
 			:r3-extension
 		]
-		"Rebol AGG extension: linux_armv7" [
-			name: %agg-linux-armv7
-			:target-armv7
-			:r3-extension
-		]
 	]
+
 	#if Windows? [
 		"Tutorial - alphamask" [
 			name: %tutorial_alphamask
@@ -265,4 +315,3 @@ eggs: [
 		]
 	]
 ]
-
