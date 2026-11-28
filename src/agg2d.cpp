@@ -1024,6 +1024,26 @@ void Agg2D::textAlignment(TextAlignment alignX, TextAlignment alignY)
 }
 
 //------------------------------------------------------------------------
+// Reads one UTF-8 encoded character and moves past it. An invalid sequence
+// is one U+FFFD (the replacement character) per byte.
+static unsigned utf8_next(const char*& str)
+{
+    const unsigned char* s = (const unsigned char*)str;
+    unsigned c = s[0];
+    int n;
+    if      (c < 0x80)           { str += 1; return c; }
+    else if ((c & 0xE0) == 0xC0) { n = 1; c &= 0x1F; }
+    else if ((c & 0xF0) == 0xE0) { n = 2; c &= 0x0F; }
+    else if ((c & 0xF8) == 0xF0) { n = 3; c &= 0x07; }
+    else                         { str += 1; return 0xFFFD; }
+    for (int i = 1; i <= n; i++) {
+        if ((s[i] & 0xC0) != 0x80) { str += 1; return 0xFFFD; } // also stops at the terminator
+        c = (c << 6) | (s[i] & 0x3F);
+    }
+    str += n + 1;
+    return c;
+}
+
 double Agg2D::textWidth(const char* str)
 {
     double x = 0;
@@ -1031,7 +1051,9 @@ double Agg2D::textWidth(const char* str)
     bool first = true;
     while(*str)
     {
-        const agg::glyph_cache* glyph = m_fontCacheManager.glyph(*str);
+        // NOTE: the text used to be read byte by byte (as `char`, signed),
+        // not as UTF-8 characters.
+        const agg::glyph_cache* glyph = m_fontCacheManager.glyph(utf8_next(str));
         if(glyph)
         {
             if(!first) m_fontCacheManager.add_kerning(&x, &y);
@@ -1039,7 +1061,6 @@ double Agg2D::textWidth(const char* str)
             y += glyph->advance_y;
             first = false;
         }
-        ++str;
     }
     return (m_fontCacheType == VectorFontCache) ? x : screenToWorld(x);
 }
@@ -1117,13 +1138,14 @@ void Agg2D::text(double x, double y, const char* str, bool roundOff, double ddx,
         worldToScreen(start_x, start_y);
     }
 
-    int i;
-    for (i = 0; str[i]; i++)
+    bool first = true;
+    while (*str)
     {
-        glyph = m_fontCacheManager.glyph(str[i]);
+        glyph = m_fontCacheManager.glyph(utf8_next(str)); // one UTF-8 character
         if(glyph)
         {
-            if(i) m_fontCacheManager.add_kerning(&start_x, &start_y);
+            if(!first) m_fontCacheManager.add_kerning(&start_x, &start_y);
+            first = false;
             m_fontCacheManager.init_embedded_adaptors(glyph, start_x, start_y);
 
             if(glyph->data_type == agg::glyph_data_outline)

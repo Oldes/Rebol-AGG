@@ -1177,6 +1177,14 @@ either test-font [
 		b: draw 80x40 compose [pen off fill 0.0.0 font (test-font) text 5x30 24 (next "XAB")]
 		a == b
 	]
+	;; NOTE: the text used to be drawn byte by byte, so a character which is
+	;; not ASCII was two or more boxes of the font's missing glyph. Two letters
+	;; with the same first UTF-8 byte (Ж and И are D0 96 and D0 98) so drew the
+	;; same thing.
+	glyph: func [s] [draw 40x40 compose [pen off fill 0.0.0 font (test-font) text 5x30 24 (s)]]
+	--test-- "a text in UTF-8" [
+		all [(glyph "Ж") <> (glyph "И")  (glyph "č") <> (glyph "ď")]
+	]
 	--test-- "a font as a local path string at its position" [
 		(text-ink test-font) == (text-ink next join "X" to-local-file test-font)
 	]
