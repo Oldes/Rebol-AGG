@@ -893,10 +893,15 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         /// Load font from file path or string
         case W_AGG_CMD_FONT:
             RESOLVE_ARG(0)
-            /// TODO: treat file and string input differently!
             if (type == RXT_FILE || type == RXT_STRING) {
-                REBSER *file = (REBSER*)arg[0].series;
-                gc->font(SERIES_TEXT(file), 14, false, false, Agg2D::VectorFontCache);
+                // As a local, UTF-8 encoded path, from the value's position.
+                // A file is made absolute (it is relative to Rebol's current
+                // directory); a string is taken as a local path already.
+                // NOTE: both used to be passed from their head, and a file in
+                // its Rebol form, which is not a local path on Windows.
+                REBSER *path = RL_TO_LOCAL_PATH(&arg[0], type == RXT_FILE, TRUE);
+                if (!path) goto error;
+                gc->font(SERIES_TEXT(path), 14, false, false, Agg2D::VectorFontCache);
             }
             else goto error;
             break;

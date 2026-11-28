@@ -390,9 +390,9 @@ push [pen red line 10x10 100x100]
 
 ### `font`
 
-Loads font resource.
+Loads a font from a file (TrueType, OpenType, ...).
 
-**Parameters:** `file!` path or `string!` name
+**Parameters:** `file!` (relative to the current directory) or `string!` (a local path)
 
 ### `text`
 

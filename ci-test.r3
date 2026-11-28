@@ -1138,6 +1138,47 @@ group "draw: error recovery"
 ]
 
 ;;=============================================================================
+group "draw: text"
+;;=============================================================================
+;; Needs a font - the first one found of these.
+test-font: none
+foreach f [
+	%test/assets/NotoSans-Regular.ttf
+	%/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf  ;; Linux
+	%/c/Windows/Fonts/arial.ttf                       ;; Windows
+	%/System/Library/Fonts/Supplemental/Arial.ttf     ;; macOS
+	%/Library/Fonts/Arial.ttf
+][if exists? f [test-font: f break]]
+
+ink: func ["Number of dark pixels" img [image!] /local n] [
+	n: 0 foreach p img [if p/1 < 128 [n: n + 1]] n
+]
+text-ink: func [font [file! string!] /local d] [
+	d: draw 40x40 compose [pen off fill 0.0.0 font (font) text 5x30 24 "A"]
+	ink d
+]
+either test-font [
+	--test-- "a font file" [0 < text-ink test-font]
+	;; NOTE: the font's file and string used to be passed from their head,
+	;; and a file in Rebol's form, which is not a local path on Windows.
+	--test-- "a font file at its position" [
+		(text-ink test-font) == (text-ink next join %X test-font)
+	]
+	--test-- "a font file relative to the current directory" [
+		dir: what-dir
+		change-dir first split-path test-font
+		n: text-ink second split-path test-font
+		change-dir dir
+		n == text-ink test-font
+	]
+	--test-- "a font as a local path string at its position" [
+		(text-ink test-font) == (text-ink next join "X" to-local-file test-font)
+	]
+][
+	--skip-- "text: no font found"
+]
+
+;;=============================================================================
 group "log level"
 ;;=============================================================================
 ;; An invalid command is skipped by default. A higher log level prints it

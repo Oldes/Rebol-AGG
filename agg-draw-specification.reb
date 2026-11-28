@@ -323,10 +323,10 @@ push: [
 
 ;- Text ------------------------------------------------------------------------
 font: [
-    "Load font from file path or string"
+    "Load a font from a file (TrueType, OpenType, ...)"
     source [
-        file!   "Font file path"
-        string! "Font name"
+        file!   "Font file, relative to the current directory"
+        string! "Font file as a local path"
     ]
 ]
 text: [
