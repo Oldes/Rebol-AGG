@@ -527,12 +527,6 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             break;
 
         ///////////////////////////////////////////////////////////////////////////
-        case W_AGG_CMD_ARROW:
-            /// Point radius or Diameter/extent
-            RESOLVE_NUMBER_OR_PAIR_ARG(0, 0);
-            gc->pointSize(doubles[0], doubles[1]);
-            break;
-
         ///////////////////////////////////////////////////////////////////////////
         case W_AGG_CMD_BLEND:
             if (agg_fetch_keyword(cmds, &index, kw_blend, &kw)) {

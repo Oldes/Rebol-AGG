@@ -113,7 +113,6 @@ words: [
 		blend     ; blend-mode?
 		composite ; composite-mode?
 		anti-alias
-		arrow
 
 		matrix
 		reset-matrix

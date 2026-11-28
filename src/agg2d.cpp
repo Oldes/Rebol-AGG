@@ -88,10 +88,6 @@ Agg2D::Agg2D() :
     m_lineCap(CapRound),
     m_lineJoin(JoinRound),
 
-    m_arrow_color(0, 0, 0),
-    m_arrow_head(0),
-    m_arrow_tail(0),
-
     m_fillGradient(),
     m_lineGradient(),
     m_fillGradientAdaptor(AdaptorPad),

@@ -50,7 +50,6 @@
 #include "agg_bezier_arc.h"
 #include "agg_rounded_rect.h"
 #include "agg_font_cache_manager.h"
-#include "agg_arrowhead.h"
 
 #ifdef AGG2D_USE_FREETYPE
 #include "agg_font_freetype.h"
@@ -597,8 +596,6 @@ public:
 
     void pointSize(double w, double h);
 
-    void arrow(Color c, int head, int tail);
-
 
     // Transformations
     //-----------------------
@@ -842,10 +839,6 @@ private:
 
     LineCap                         m_lineCap;
     LineJoin                        m_lineJoin;
-
-    Color                           m_arrow_color;
-    int                             m_arrow_head;
-    int                             m_arrow_tail;
 
     // Gradient related...
     GradientArray                   m_fillGradient;        // 256 colors
