@@ -185,7 +185,7 @@ static const AGG_KEYWORD kw_arc[] = {
 };
 
 // The rest of `fill <gradient-type> ...` (or `pen ...`, when `line` is set):
-// [spread] (block! | colors...) offset [end-point | radius]
+// [spread] (block! | colors...) start [end-point | [focal-point] radius]
 static bool process_gradient(Agg2D *gc, REBSER *cmds, REBCNT &index, int kind, bool line) {
     RXIARG arg[2];
     REBCNT type;
@@ -227,9 +227,19 @@ static bool process_gradient(Agg2D *gc, REBSER *cmds, REBCNT &index, int kind, b
         else      gc->fillGradient(Agg2D::RTGradientLinear, ARG_PAIR(0), ARG_PAIR(1));
         break;
     case Agg2D::RTGradientRadial:
-        RESOLVE_ARG_NUMBER(1)  // radius
-        if (line) gc->lineGradient(Agg2D::RTGradientRadial, ARG_PAIR(0), ARG_NUMBER(1));
-        else      gc->fillGradient(Agg2D::RTGradientRadial, ARG_PAIR(0), ARG_NUMBER(1));
+        {
+            // the optional focal point (as in Blend2D), then the radius
+            double fdx = 0, fdy = 0;
+            RESOLVE_ARG(1)
+            if (type == RXT_PAIR) {
+                fdx = ARG_PAIR_X(1) - ARG_PAIR_X(0);
+                fdy = ARG_PAIR_Y(1) - ARG_PAIR_Y(0);
+                RESOLVE_ARG(1)
+            }
+            if (!TYPE_IS_NUMBER) goto error;
+            if (line) gc->lineGradient(Agg2D::RTGradientRadial, ARG_PAIR(0), ARG_NUMBER(1), 0, fdx, fdy);
+            else      gc->fillGradient(Agg2D::RTGradientRadial, ARG_PAIR(0), ARG_NUMBER(1), 0, fdx, fdy);
+        }
         break;
     case Agg2D::RTGradientConic:
         if (line) gc->lineGradient(Agg2D::RTGradientConic, ARG_PAIR(0));

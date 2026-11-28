@@ -311,6 +311,7 @@ public:
         LineJoin lineJoin;
         agg::trans_affine fillGradientMatrix, lineGradientMatrix;
         double fillGradientD1, fillGradientD2, lineGradientD1, lineGradientD2;
+        agg::point_d fillGradientFocus, lineGradientFocus;
         double textAngle, fontHeight;
         TextAlignment textAlignX, textAlignY;
         bool textHints, evenOddFlag;
@@ -393,8 +394,10 @@ public:
     void fillGradientAdaptor(AdaptorType type);
     void lineGradientAdaptor(AdaptorType type);
 
-    void fillGradient(RenderType type, double x, double y, double a=0, double b=0);
-    void lineGradient(RenderType type, double x, double y, double a=0, double b=0);
+    // Radial: center (x, y), radius `a`, and the focal point's offset from
+    // the center (fdx, fdy). Linear: from (x, y) to (a, b). Conic: center.
+    void fillGradient(RenderType type, double x, double y, double a=0, double b=0, double fdx=0, double fdy=0);
+    void lineGradient(RenderType type, double x, double y, double a=0, double b=0, double fdx=0, double fdy=0);
 
     void fillImage(unsigned char* buf, int width, int height, int stride);
 
@@ -597,7 +600,8 @@ public:
 private:
     void render(bool fillColor);
     void gradientSetup(RenderType type, double x, double y, double a, double b,
-                       agg::trans_affine& mtx, double& d1, double& d2) const;
+                       double fdx, double fdy, agg::trans_affine& mtx,
+                       double& d1, double& d2, agg::point_d& focus) const;
     void render(FontRasterizer& ras, FontScanline& sl);
 
     void addLine(double x1, double y1, double x2, double y2);
@@ -657,6 +661,8 @@ private:
     double                          m_lineGradientD1;
     double                          m_fillGradientD2;
     double                          m_lineGradientD2;
+    agg::point_d                    m_fillGradientFocus;   // radial focal point, in the gradient's space
+    agg::point_d                    m_lineGradientFocus;
 
     double                          m_textAngle;
     TextAlignment                   m_textAlignX;

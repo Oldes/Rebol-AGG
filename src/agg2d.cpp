@@ -93,6 +93,8 @@ Agg2D::Agg2D() :
     m_lineGradientD1(0.0),
     m_fillGradientD2(100.0),
     m_lineGradientD2(100.0),
+    m_fillGradientFocus(0.0, 0.0),
+    m_lineGradientFocus(0.0, 0.0),
 
     m_textAngle(0.0),
     m_textAlignX(AlignLeft),
@@ -598,10 +600,12 @@ void Agg2D::lineGradientAdaptor(AdaptorType type)
 // covers. The gradient is given in the same coordinates as the shapes, so it
 // goes through the current transformation exactly like they do.
 void Agg2D::gradientSetup(RenderType type, double x, double y, double a, double b,
-                          agg::trans_affine& mtx, double& d1, double& d2) const
+                          double fdx, double fdy, agg::trans_affine& mtx,
+                          double& d1, double& d2, agg::point_d& focus) const
 {
     mtx.reset();
     d1 = 0;
+    focus.x = focus.y = 0;
     switch (type) {
     case RTGradientLinear:
         {
@@ -625,6 +629,19 @@ void Agg2D::gradientSetup(RenderType type, double x, double y, double a, double 
             mtx *= agg::trans_affine_translation(x, y);
             mtx *= m_transform;
             d2 = a * k;
+            // The focal point, relative to the center and in the same space.
+            // On or outside the circle there is no gradient to draw, so it is
+            // moved just inside (like SVG does).
+            focus.x = fdx * k;
+            focus.y = fdy * k;
+            {
+                double f = sqrt(focus.x * focus.x + focus.y * focus.y);
+                double max = fabs(d2) * 0.99;
+                if (f > max) {
+                    focus.x *= max / f;
+                    focus.y *= max / f;
+                }
+            }
             break;
         }
     case RTGradientConic:
@@ -643,17 +660,17 @@ void Agg2D::gradientSetup(RenderType type, double x, double y, double a, double 
 }
 
 //------------------------------------------------------------------------
-void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b)
+void Agg2D::fillGradient(RenderType type, double x, double y, double a, double b, double fdx, double fdy)
 {
-    gradientSetup(type, x, y, a, b, m_fillGradientMatrix, m_fillGradientD1, m_fillGradientD2);
+    gradientSetup(type, x, y, a, b, fdx, fdy, m_fillGradientMatrix, m_fillGradientD1, m_fillGradientD2, m_fillGradientFocus);
     m_fillType = type;
     m_hasFill = true;
 }
 
 //------------------------------------------------------------------------
-void Agg2D::lineGradient(RenderType type, double x, double y, double a, double b)
+void Agg2D::lineGradient(RenderType type, double x, double y, double a, double b, double fdx, double fdy)
 {
-    gradientSetup(type, x, y, a, b, m_lineGradientMatrix, m_lineGradientD1, m_lineGradientD2);
+    gradientSetup(type, x, y, a, b, fdx, fdy, m_lineGradientMatrix, m_lineGradientD1, m_lineGradientD2, m_lineGradientFocus);
     m_strokeType = type;
     m_hasStroke = true;
 }
@@ -1456,20 +1473,20 @@ void Agg2D::drawPath(int flags)
             }
         }
         else if (m_fillType == Agg2D::RTGradientRadial) {
-            agg::gradient_radial gradientFunction;
+            agg::gradient_radial_focus gradientFunction(m_fillGradientD2, m_fillGradientFocus.x, m_fillGradientFocus.y);
             switch(m_fillGradientAdaptor) {
                 case Agg2D::AdaptorPad:
                     drawGradient(gradientFunction);
                     break;
                 case Agg2D::AdaptorRepeat:
                 {
-                    agg::gradient_repeat_adaptor<agg::gradient_radial> gfrepeat(gradientFunction);
+                    agg::gradient_repeat_adaptor<agg::gradient_radial_focus> gfrepeat(gradientFunction);
                     drawGradient(gfrepeat);
                     break;
                 }
                 case Agg2D::AdaptorReflect:
                 {
-                    agg::gradient_reflect_adaptor<agg::gradient_radial> gfreflect(gradientFunction);
+                    agg::gradient_reflect_adaptor<agg::gradient_radial_focus> gfreflect(gradientFunction);
                     drawGradient(gfreflect);
                     break;
                 }
@@ -1527,20 +1544,20 @@ void Agg2D::drawPath(int flags)
             }
         }
         else if (m_strokeType == Agg2D::RTGradientRadial) {
-            agg::gradient_radial gradientFunction;
+            agg::gradient_radial_focus gradientFunction(m_lineGradientD2, m_lineGradientFocus.x, m_lineGradientFocus.y);
             switch(m_lineGradientAdaptor) {
                 case Agg2D::AdaptorPad:
                     drawGradient(gradientFunction, false);
                     break;
                 case Agg2D::AdaptorRepeat:
                 {
-                    agg::gradient_repeat_adaptor<agg::gradient_radial> gfrepeat(gradientFunction);
+                    agg::gradient_repeat_adaptor<agg::gradient_radial_focus> gfrepeat(gradientFunction);
                     drawGradient(gfrepeat, false);
                     break;
                 }
                 case Agg2D::AdaptorReflect:
                 {
-                    agg::gradient_reflect_adaptor<agg::gradient_radial> gfreflect(gradientFunction);
+                    agg::gradient_reflect_adaptor<agg::gradient_radial_focus> gfreflect(gradientFunction);
                     drawGradient(gfreflect, false);
                     break;
                 }
@@ -1617,6 +1634,8 @@ void Agg2D::pushState() {
     s.fillGradientD2 = m_fillGradientD2;
     s.lineGradientD1 = m_lineGradientD1;
     s.lineGradientD2 = m_lineGradientD2;
+    s.fillGradientFocus = m_fillGradientFocus;
+    s.lineGradientFocus = m_lineGradientFocus;
     s.textAngle = m_textAngle;
     s.textAlignX = m_textAlignX;
     s.textAlignY = m_textAlignY;
@@ -1674,6 +1693,8 @@ void Agg2D::popState() {
     m_fillGradientD2 = s.fillGradientD2;
     m_lineGradientD1 = s.lineGradientD1;
     m_lineGradientD2 = s.lineGradientD2;
+    m_fillGradientFocus = s.fillGradientFocus;
+    m_lineGradientFocus = s.lineGradientFocus;
     m_fillGradientAdaptor = s.fillGradientAdaptor;
     m_lineGradientAdaptor = s.lineGradientAdaptor;
     m_textAngle = s.textAngle;

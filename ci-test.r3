@@ -712,6 +712,53 @@ group "draw: gradients"
 		reform ["right" mold r "left" mold l]
 	]
 ]
+;; Like in the Blend2D extension, a radial gradient takes an optional focal
+;; point between its center and radius.
+;; NOTE: a focal point used to make the whole fill skipped.
+bw: [255.255.255 0.0.0]
+radial-at: func [focal] [
+	draw 16x16 compose/deep [pen off fill radial [(bw)] 8x8 (focal) 8 box 0x0 16x16]
+]
+--test-- "a focal point at the center is the plain radial gradient" [
+	a: radial-at 8x8
+	b: draw 16x16 compose/deep [pen off fill radial [(bw)] 8x8 8 box 0x0 16x16]
+	all [
+		near?/within (px a 8 8)  (px b 8 8)  2
+		near?/within (px a 3 8)  (px b 3 8)  2
+		near?/within (px a 12 5) (px b 12 5) 2
+	]
+]
+--test-- "the focal point is where the gradient starts" [
+	d: radial-at 4x8
+	l: px d 4 8  r: px d 12 8
+	any [all [l/1 > 230  r/1 < (l/1 - 60)]  reform ["at the focus" mold l "opposite" mold r]]
+]
+--test-- "the gradient still ends on the circle" [
+	a: radial-at 4x8
+	b: radial-at 8x8
+	;; outside the circle both are the last color
+	all [(px a 15 15) == 0.0.0  (px b 15 15) == 0.0.0]
+]
+--test-- "the focal point is transformed with the shape" [
+	a: draw 16x16 compose/deep [pen off fill radial [(bw)] 8x8 4x8 8 box 0x0 16x16]
+	b: draw 16x16 compose/deep [translate 4x4 pen off fill radial [(bw)] 4x4 0x4 8 box -4x-4 12x12]
+	near?/within (px a 4 8) (px b 4 8) 2
+]
+--test-- "a focal point outside the circle is moved onto it" [
+	d: radial-at -20x8
+	t: px d 1 8
+	any [t/1 > 200  reform ["got" mold t]]
+]
+--test-- "a pen gradient takes a focal point too" [
+	d: draw 16x16 compose/deep [fill off pen radial [(bw)] 8x8 4x8 8 line-width 4 line 0x8 16x8]
+	l: px d 4 8  r: px d 12 8
+	any [l/1 > (r/1 + 60)  reform ["got" mold l mold r]]
+]
+--test-- "the Blend2D form with inline colors" [
+	d: draw 48x48 [fill radial 255.255.255 0 95.175.223 0.5 47.95.223 1 24x24 12x12 21 circle 24x24 20]
+	all [(px d 12 12) <> (px d 36 36)  (px d 12 12) <> 128.128.128]
+]
+
 --test-- "a gradient without a spread draws the same each time" [
 	blk: [pen off fill 'linear [255.0.0 0.0.255] 0x0 16x0 box 0x0 16x16]
 	a: draw 16x16 blk
