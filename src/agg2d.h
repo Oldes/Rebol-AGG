@@ -521,6 +521,9 @@ public:
     void  resetClipBox(); // the whole attached image
 
     void  clearAll(Color c);
+    // A rectangle (through the matrix and clip) made transparent, whatever
+    // the fill, alpha and blend mode are
+    void  clearRect(double x1, double y1, double x2, double y2);
     void  clearAll(unsigned r, unsigned g, unsigned b, unsigned a = 255);
 
     void fillAll();

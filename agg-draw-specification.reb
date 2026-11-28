@@ -359,6 +359,11 @@ clip: [
     ]
     bottom-right [pair! "Bottom-right clip corner"]
 ]
+clear: [
+    "Make a rectangle transparent (like an eraser), through the matrix and within the clip area; the fill, pen, alpha and blend mode are not used"
+    top-left     [pair! "Top-left corner"]
+    bottom-right [pair! "Bottom-right corner"]
+]
 clear-all: [
     "Clear entire surface to transparent black"
 ]

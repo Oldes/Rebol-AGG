@@ -1141,6 +1141,22 @@ draw 480x480 [
 ![](assets/gen/brush-stretch.png)
 
 
+### Clear
+```rebol
+draw 480x480 [
+    ;; transparent rectangles cut out of the drawing
+    fill :motif fill-all
+    clear 40x40 200x200
+    rotate 30 340x140
+    clear 280x80 400x200
+    reset-matrix
+    clip 40x280 440x440
+    clear 0x320 480x400
+]
+```
+![](assets/gen/clear.png)
+
+
 ### Blend modes
 ```rebol
 draw 480x480 [

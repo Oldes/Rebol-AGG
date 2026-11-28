@@ -983,6 +983,16 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             gc->clearAll(0,0,0,0);
             break;
 
+        ///////////////////////////////////////////////////////////////////////////
+        /// Clear a rectangle to transparent (as in Blend2D)
+        case W_AGG_CMD_CLEAR:
+            RESOLVE_ARG(0) /// Top-left corner
+            if (type != RXT_PAIR) goto error;
+            RESOLVE_ARG(1) /// Bottom-right corner
+            if (type != RXT_PAIR) goto error;
+            gc->clearRect(ARG_PAIR(0), ARG_PAIR(1));
+            break;
+
         case W_AGG_CMD_FILL_ALL:
             gc->fillAll();
             break;

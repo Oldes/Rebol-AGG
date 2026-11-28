@@ -885,6 +885,17 @@ examples: [
 		brush :bold-stroke 'stretch [move 40x150 curve 200x-20 500x-20 660x150]
 	]
 
+	%clear [
+		;; transparent rectangles cut out of the drawing
+		fill :motif fill-all
+		clear 40x40 200x200
+		rotate 30 340x140
+		clear 280x80 400x200
+		reset-matrix
+		clip 40x280 440x440
+		clear 0x320 480x400
+	]
+
 	%blend-modes [
 		;; a gray ramp blended onto colors (the first two rows are the modes like in Blend2D)
 		pen off

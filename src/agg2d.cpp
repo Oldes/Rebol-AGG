@@ -321,6 +321,33 @@ void Agg2D::fillAll()
 }
 
 //------------------------------------------------------------------------
+void Agg2D::clearRect(double x1, double y1, double x2, double y2)
+{
+    agg::path_storage rect;
+    rect.move_to(x1, y1);
+    rect.line_to(x2, y1);
+    rect.line_to(x2, y2);
+    rect.line_to(x1, y2);
+    rect.close_polygon();
+    agg::conv_transform<agg::path_storage> tr(rect, m_transform);
+
+    // AGG's clear mode with full alpha (the anti-aliasing setting is kept);
+    // the edges are antialiased, where the pixels are only partly cleared
+    double alpha = m_masterAlpha;
+    m_masterAlpha = 1.0;
+    updateRasterizerGamma();
+    m_pixFormatComp.comp_op(agg::comp_op_clear);
+
+    m_rasterizer.reset();
+    m_rasterizer.add_path(tr);
+    agg::render_scanlines_aa_solid(m_rasterizer, m_scanline, m_renBaseComp, Color(0, 0, 0, 255));
+
+    m_pixFormatComp.comp_op(m_blendMode);
+    m_masterAlpha = alpha;
+    updateRasterizerGamma();
+}
+
+//------------------------------------------------------------------------
 void Agg2D::clearClipBox(Color c)
 {
     m_renBase.copy_bar(0, 0, m_renBase.width(), m_renBase.height(), c);

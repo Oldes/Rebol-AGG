@@ -436,6 +436,32 @@ group "draw: colors"
 	]
 	any [empty? bad  reform [length? bad "levels changed, first:" mold copy/part bad 8]]
 ]
+--test-- "clear makes a rectangle transparent" [
+	d: draw 16x16 [pen off fill 255.0.0 fill-all clear 4x4 12x12]
+	all [0 == pa d 8 8  255 == pa d 2 2  255 == pa d 13 8  red? px d 2 2]
+]
+--test-- "clear does not use the fill, alpha or blend mode" [
+	a: draw 16x16 [pen off fill 255.0.0 fill-all clear 4x4 12x12]
+	b: draw 16x16 [pen off fill 255.0.0 fill-all  fill 0.255.0 alpha 50% blend multiply  clear 4x4 12x12]
+	a == b
+]
+--test-- "clear keeps the state" [
+	a: draw 16x16 [pen off fill 0.0.255 alpha 50% clear 0x0 2x2 box 4x4 12x12]
+	b: draw 16x16 [pen off fill 0.0.255 alpha 50% box 4x4 12x12]
+	all [(px a 8 8) == px b 8 8  (pa a 8 8) == pa b 8 8  0 == pa a 1 1]
+]
+--test-- "clear through the matrix" [
+	d: draw 16x16 [pen off fill 255.0.0 fill-all translate 4x4 scale 2 clear 0x0 2x2]
+	all [0 == pa d 6 6  255 == pa d 9 9  255 == pa d 3 3]
+]
+--test-- "clear within the clip area" [
+	d: draw 16x16 [pen off fill 255.0.0 fill-all clip 0x0 8x16 clear 0x0 16x16]
+	all [0 == pa d 4 8  255 == pa d 12 8]
+]
+--test-- "clear's antialiased edge is partly cleared" [
+	a: pa draw 16x16 [pen off fill 255.0.0 fill-all clear 4x4 8.5x12] 8 8
+	all [a > 0  a < 255]
+]
 --test-- "clear-clip uses the color as given" [
 	d: draw 4x4 [clear-clip 75.150.225]
 	is? (px d 2 2) 75.150.225

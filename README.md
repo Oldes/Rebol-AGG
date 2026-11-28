@@ -516,6 +516,17 @@ clip top-left bottom-right
   * `none!` The whole image again (with off; no bottom-right follows)
 * `bottom-right` `pair!` Bottom-right clip corner
 
+### `clear`
+
+Make a rectangle transparent (like an eraser), through the matrix and within the clip area; the fill, pen, alpha and blend mode are not used
+
+```rebol
+clear top-left bottom-right
+```
+
+* `top-left` `pair!` Top-left corner
+* `bottom-right` `pair!` Bottom-right corner
+
 ### `clear-all`
 
 Clear entire surface to transparent black
