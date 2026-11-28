@@ -12,7 +12,7 @@ Rebol [
 ;- State Attributes (setup before drawing) -------------------------------------
 fill:
 fill-pen: [
-    "Set fill color, pattern or gradient, or toggle filling, for subsequent path rendering"
+    "Set fill color, pattern or gradient, or toggle filling, for subsequent path rendering (no fill by default)"
     color [
         tuple!  "RGBA color value"
         logic!  "true=enabled false=disabled"

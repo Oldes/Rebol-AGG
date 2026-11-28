@@ -156,7 +156,8 @@ void Agg2D::attach(unsigned char* buf, unsigned width, unsigned height, int stri
     resetTransformations();
     lineWidth(1.0),
     lineColor(0,0,0);
-    fillColor(128,128,128);
+    fillColor(128,128,128); // used by `fill on`
+    noFill();               // nothing is filled until a fill is set
     textAlignment(AlignLeft, AlignBottom);
     clipBox(0, 0, width, height);
     lineCap(CapRound);

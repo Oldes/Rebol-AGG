@@ -843,6 +843,27 @@ radial-at: func [focal] [
 group "draw: fill and pen"
 ;;=============================================================================
 
+;; Nothing is filled until a fill is set, like in the Blend2D extension.
+;; NOTE: every shape used to be filled grey by default.
+--test-- "no fill by default" [
+	all [
+		0 == pa draw 16x16 [clear-all pen off box 2x2 14x14] 8 8
+		0 == pa draw 16x16 [clear-all pen off circle 8x8 6] 8 8
+		0 == pa draw 16x16 [clear-all pen off polygon 2x2 14x2 14x14 2x14] 8 8
+		0 == pa draw 16x16 [clear-all pen off shape [move 2x2 line 14x2 14x14 2x14 close]] 8 8
+		0 == pa draw 16x16 [clear-all pen off triangle 2x2 14x2 8x14] 8 6
+		0 == pa draw 16x16 [clear-all pen off point-size 8 point 8x8] 8 8
+	]
+]
+--test-- "a shape is still stroked by default" [
+	d: draw 16x16 [clear-all box 2x2 14x14]
+	all [0 == pa d 8 8  0 < pa d 2 8]
+]
+--test-- "fill on fills with the last color" [
+	d: draw 16x16 [clear-all pen off fill 255.0.0 fill off fill on box 2x2 14x14]
+	(px d 8 8) == 255.0.0
+]
+
 --test-- "fill-pen is fill" [
 	(draw 8x8 [pen off fill-pen 255.0.0 box 0x0 8x8]) == (draw 8x8 [pen off fill 255.0.0 box 0x0 8x8])
 ]
