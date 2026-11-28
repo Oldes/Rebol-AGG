@@ -969,6 +969,23 @@ join-at: func [join] [px draw 16x16 compose [pen 0.0.0 line-width 8 line-join (j
 --test-- "line-join bevel"  [is? join-at 'bevel 255.255.255]
 --test-- "line-join round is the join, not the native" [(join-at 'round) <> (join-at 'miter)]
 --test-- "line-join as a lit-word" [is? join-at to lit-word! 'miter 0.0.0]
+;; Like in Blend2D, `miter` may be followed by what the miter becomes beyond
+;; the miter limit: `bevel` or `round` (else it is clipped at the limit).
+sharp: func [join] [draw 40x16 compose [pen 0.0.0 line-width 6 line-join (join) line 2x4 30x8 2x12]]
+--test-- "line-join miter bevel" [(sharp [miter bevel]) == sharp 'miter-revert]
+--test-- "line-join miter round" [(sharp [miter round]) == sharp 'miter-round]
+--test-- "line-join miter with lit-words" [(sharp ['miter 'round]) == sharp 'miter-round]
+--test-- "the miter variants differ" [
+	all [
+		(sharp 'miter) <> sharp [miter bevel]
+		(sharp 'miter) <> sharp [miter round]
+		(sharp [miter bevel]) <> sharp [miter round]
+	]
+]
+--test-- "line-join miter alone is still followed by a command" [
+	d: draw 8x8 [line-join miter pen off fill 255.0.0 box 0x0 8x8]
+	(px d 4 4) == 255.0.0
+]
 
 --test-- "blend with a word" [
 	a: draw 4x4 [pen off fill 128.128.128 box 0x0 4x4 blend multiply box 0x0 4x4]

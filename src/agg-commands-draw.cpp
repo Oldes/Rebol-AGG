@@ -137,6 +137,13 @@ static const AGG_KEYWORD kw_line_join[] = {
     {W_AGG_ARG_MITER_REVERT, Agg2D::JoinMiterRevert},
     {0, 0}
 };
+// `miter bevel` and `miter round`: what a miter beyond the limit becomes
+// (as in Blend2D); a plain miter is clipped at the limit
+static const AGG_KEYWORD kw_miter_fallback[] = {
+    {W_AGG_ARG_BEVEL, Agg2D::JoinMiterRevert},
+    {W_AGG_ARG_ROUND, Agg2D::JoinMiterRound},
+    {0, 0}
+};
 static const AGG_KEYWORD kw_blend[] = {
     {W_AGG_ARG_CLEAR,            Agg2D::BlendClear},
     {W_AGG_ARG_SOURCE_COPY,      Agg2D::BlendSrc},
@@ -375,6 +382,7 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
         /// Set line join style for subsequent path rendering
         case W_AGG_CMD_LINE_JOIN:
             if (agg_fetch_keyword(cmds, &index, kw_line_join, &kw)) {
+                if (kw == Agg2D::JoinMiter) agg_fetch_keyword(cmds, &index, kw_miter_fallback, &kw);
                 join_type = static_cast<Agg2D::LineJoin>(kw);
             }
             else {

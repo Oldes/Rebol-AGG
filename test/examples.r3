@@ -129,13 +129,13 @@ examples: [
 		line-join miter        line 300x140 200x180 300x180
 		line-join miter        line 460x150 360x180 460x180
 
-		line-join miter-round  line 140x220  40x280 140x280
-		line-join miter-round  line 300x240 200x280 300x280
-		line-join miter-round  line 460x250 360x280 460x280
+		line-join miter round  line 140x220  40x280 140x280
+		line-join miter round  line 300x240 200x280 300x280
+		line-join miter round  line 460x250 360x280 460x280
 
-		line-join miter-revert line 140x320  40x380 140x380
-		line-join miter-revert line 300x340 200x380 300x380
-		line-join miter-revert line 460x350 360x380 460x380
+		line-join miter bevel  line 140x320  40x380 140x380
+		line-join miter bevel  line 300x340 200x380 300x380
+		line-join miter bevel  line 460x350 360x380 460x380
 
 		line-join miter
 		line-width 1 pen black

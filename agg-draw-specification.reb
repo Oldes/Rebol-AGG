@@ -88,11 +88,13 @@ line-width: [
 line-join: [
     "Set line join style for subsequent path rendering"
     mode [
-        'miter        "Sharp corners"
+        'miter        "Sharp corners, clipped beyond the miter limit"
+        'miter 'bevel "Sharp corners, beveled beyond the miter limit (as in Blend2D)"
+        'miter 'round "Sharp corners, rounded beyond the miter limit (as in Blend2D)"
         'bevel        "Bevel (cut-off corners)"
         'round        "Round corners"
-        'miter-round  "Miter with rounded truncation"
-        'miter-revert "Miter with revert-to-bevel fallback"
+        'miter-round  "The same as 'miter 'round"
+        'miter-revert "The same as 'miter 'bevel"
         integer!      "Raw numeric join enum value"
     ]
 ]
