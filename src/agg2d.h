@@ -465,6 +465,10 @@ public:
     //-----------------------
     void   flipText(bool flip);
     // Returns false when the font cannot be loaded; there is no font then.
+    // From font data in memory (FreeType only), which must stay alive while
+    // the face is in use; the key names the face in the engine's cache.
+    bool   fontMemory(const char* key, const unsigned char* data, long size,
+                      double height, FontCacheType ch = RasterFontCache);
     bool   font(const char* fileName, double height,
                 bool bold = false,
                 bool italic = false,

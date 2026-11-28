@@ -1230,6 +1230,41 @@ either test-font [
 	--test-- "fill on uses black before any color" [
 		is? (px draw 8x8 [pen off fill on box 0x0 8x8] 4 4) 0.0.0
 	]
+	;; A font can be loaded once into a handle (like in the Blend2D extension),
+	;; or given as its data; `draw` then does not read the file.
+	ref: draw 60x40 compose [font (test-font) text 5x32 30 "Hg"]
+	--test-- "agg/font returns a font handle" [
+		h: agg/font test-font
+		handle? h
+	]
+	--test-- "a font handle draws like the file" [
+		ref == draw 60x40 compose [font (h) text 5x32 30 "Hg"]
+	]
+	--test-- "a font handle from the data" [
+		h2: agg/font read test-font
+		ref == draw 60x40 compose [font (h2) text 5x32 30 "Hg"]
+	]
+	--test-- "a font as data in draw" [
+		ref == draw 60x40 compose [font (read test-font) text 5x32 30 "Hg"]
+	]
+	--test-- "the data from its position" [
+		ref == draw 60x40 compose [font (next join #{00} read test-font) text 5x32 30 "Hg"]
+	]
+	--test-- "a font handle's size" [
+		h/size == length? read test-font
+	]
+	--test-- "a font handle used many times" [
+		loop 20 [draw 60x40 compose [font (h) text 5x32 30 "Hg"]]
+		ref == draw 60x40 compose [font (h) text 5x32 30 "Hg" font (h)]
+	]
+	--rejects-- "agg/font of a missing file" [agg/font %no-such-font.ttf]
+	--rejects-- "agg/font of data which is not a font" [agg/font #{00010203}]
+	agg/set-log-level 2
+	--test-- "a font as invalid data in draw is an error" [
+		m: thrown [draw 40x40 [font #{00010203}]]
+		all [string? m  find m "font"  true]
+	]
+	agg/set-log-level 0
 	;; NOTE: a font which could not be loaded, and a text without a font, used
 	;; to draw nothing without a word - not even with a higher log level.
 	agg/set-log-level 2

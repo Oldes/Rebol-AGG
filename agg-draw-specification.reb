@@ -323,10 +323,12 @@ push: [
 
 ;- Text ------------------------------------------------------------------------
 font: [
-    "Load a font from a file (TrueType, OpenType, ...); invalid when it cannot be loaded"
+    "Load a font (TrueType, OpenType, ...); invalid when it cannot be loaded"
     source [
         file!   "Font file, relative to the current directory"
         string! "Font file as a local path"
+        binary! "Font data, from its position"
+        handle! "Font loaded by `agg/font` (the file is not read again)"
     ]
 ]
 text: [

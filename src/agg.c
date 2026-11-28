@@ -26,12 +26,31 @@ RL_LIB *RL;
 #endif
 
 
-// Nothing to set up yet: the extension registers no handle types. This is
-// where RL_REGISTER_HANDLE_SPEC calls go once it does.
+// Symbol of the registered handle type. Declared in the generated header
+// (from the spec's `c-header:`), defined here.
+REBCNT Handle_AGGFontFace = 0;
+
+// Font handle callbacks (agg-commands-font.cpp)
+int AGGFontFace_free(void *data);
+int AGGFontFace_get_path(REBHOB *hob, REBCNT word, REBCNT *type, RXIARG *arg);
+int AGGFontFace_set_path(REBHOB *hob, REBCNT word, REBCNT *type, RXIARG *arg);
+int AGGFontFace_mold(REBHOB *hob, REBSER *str);
+
+
+// Registers the font handle type.
 //
 // Returns plain TRUE/FALSE, NOT an RXR_* code: RXR_FALSE is 3, which is
 // truthy in C. The generated handler maps the result onto RXR_TRUE/RXR_FALSE.
 int Agg_Init(void) {
+	REBHSP spec;
+
+	CLEARS(&spec);
+	spec.size     = sizeof(AGG_FONT_FACE);
+	spec.free     = AGGFontFace_free;     // gets the AGG_FONT_FACE (no hob flag)
+	spec.get_path = AGGFontFace_get_path;
+	spec.set_path = AGGFontFace_set_path; // all fields are read-only
+	spec.mold     = AGGFontFace_mold;
+	Handle_AGGFontFace = RL_REGISTER_HANDLE_SPEC((REBYTE*)"AGGFontFace", &spec);
 	return TRUE;
 }
 

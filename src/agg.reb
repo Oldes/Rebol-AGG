@@ -39,6 +39,16 @@ logo: {//   ____  __   __        ______        __
 c-header: {
 #include <math.h>   // floor() - used by ROUND_TO_INT
 #include <stdio.h>
+
+// Symbol of the registered handle type; defined in agg.c
+extern REBCNT Handle_AGGFontFace;
+
+// The data of a font handle: a copy of the font file, which FreeType reads
+// the face from (it must stay alive while the face is in use).
+typedef struct {
+	REBYTE *data;
+	REBCNT  size;
+} AGG_FONT_FACE;
 }
 
 ;; ---------------------------------------------------------------------------
@@ -196,6 +206,18 @@ words: [
 ]
 
 ;; ---------------------------------------------------------------------------
+;; Handle types registered by this extension (as AGGFontFace on the C side).
+;;
+;;     NAME  GET-types  SET-types  "description"
+handles: [
+	font-face: [
+		"AGG font face (AGGFontFace)"
+		;NAME  GET       SET   DESCRIPTION
+		size   integer!  none  "Size of the font data in bytes"
+	]
+]
+
+;; ---------------------------------------------------------------------------
 ;; Commands.
 ;; The `_init` command is injected as the first one by the generator.
 commands: [
@@ -208,6 +230,10 @@ commands: [
 		{Multiplies the colour channels of an image by its alpha, in place}
 		image [image!] "Modified (all pixels, even when not at its head)"
 		/back "Undoes the premultiplication instead"
+	]
+	font: [
+		{Loads a font once, for the draw `font` command (so the draw does not read the file)}
+		source [file! binary!] "Font file (TrueType, OpenType, ...), or its data"
 	]
 	log-level: [
 		"Returns how `draw` reports invalid commands (see `set-log-level`)"

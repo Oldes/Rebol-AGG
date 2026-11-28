@@ -1012,6 +1012,29 @@ bool Agg2D::font(const char* fontName,
 }
 
 
+bool Agg2D::fontMemory(const char* key, const unsigned char* data, long size,
+                       double height, FontCacheType ch)
+{
+    m_textAngle = 0.0;
+    m_fontHeight = height;
+    m_fontCacheType = ch;
+#ifdef AGG2D_USE_FREETYPE
+    m_hasFont = m_fontEngine.load_font(key,
+                           0,
+                           (ch == VectorFontCache) ?
+                                agg::glyph_ren_outline :
+                                agg::glyph_ren_agg_gray8,
+                           (const char*)data,
+                           size);
+    m_fontEngine.hinting(m_textHints);
+    m_fontEngine.height((ch == VectorFontCache) ? height : worldToScreen(height));
+#else
+    m_hasFont = false; // win32_tt reads installed fonts only
+#endif
+    return m_hasFont;
+}
+
+
 void Agg2D::fontHeight(double height)
 {
 #ifdef AGG2D_USE_FREETYPE

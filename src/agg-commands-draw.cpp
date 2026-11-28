@@ -894,10 +894,35 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             break;
 
         ///////////////////////////////////////////////////////////////////////////
-        /// Load font from file path or string
+        /// Load font from file path or string, its data, or a font handle
         case W_AGG_CMD_FONT:
             RESOLVE_ARG(0)
-            if (type == RXT_FILE || type == RXT_STRING) {
+            if (type == RXT_HANDLE || type == RXT_BINARY) {
+                // From memory, which stays alive for the whole draw (nothing
+                // is evaluated, so neither the handle nor the binary is
+                // collected). The key names the face in the font engine's
+                // cache, so the same data is loaded once per draw.
+                const unsigned char *data;
+                long size;
+                char key[64];
+                if (type == RXT_HANDLE) {
+                    AGG_FONT_FACE *face;
+                    if (arg[0].handle.type != Handle_AGGFontFace) goto error;
+                    face = (AGG_FONT_FACE*)arg[0].handle.hob->data;
+                    if (!face || !face->data) goto error; // released
+                    data = face->data;
+                    size = (long)face->size;
+                }
+                else {
+                    REBSER *bin = (REBSER*)arg[0].series;
+                    if (arg[0].index >= SERIES_TAIL(bin)) goto error;
+                    data = SERIES_DATA(bin) + arg[0].index;
+                    size = (long)(SERIES_TAIL(bin) - arg[0].index);
+                }
+                snprintf(key, sizeof(key), "mem:%p:%ld", (const void*)data, size);
+                if (!gc->fontMemory(key, data, size, 14, Agg2D::VectorFontCache)) goto error;
+            }
+            else if (type == RXT_FILE || type == RXT_STRING) {
                 // As a local, UTF-8 encoded path, from the value's position.
                 // A file is made absolute (it is relative to Rebol's current
                 // directory); a string is taken as a local path already.

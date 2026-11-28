@@ -659,9 +659,23 @@ Multiplies the colour channels of an image by its alpha, in place
 * `image` `[image!]` Modified (all pixels, even when not at its head)
 * `/back` Undoes the premultiplication instead
 
+#### `font` `:source`
+Loads a font once, for the draw `font` command (so the draw does not read the file)
+* `source` `[file! binary!]` Font file (TrueType, OpenType, ...), or its data
+
 #### `log-level`
 Returns how `draw` reports invalid commands (see `set-log-level`)
 
 #### `set-log-level` `:level`
 Sets how `draw` reports invalid commands. Returns the previous level.
 * `level` `[integer!]` 0 = silent (skipped), 1 = warning (printed and skipped), 2 = error (thrown), 3 = debug (as 2, and every command is traced)
+
+
+## Used handles and its getters / setters
+
+#### __FONT-FACE__ - AGG font face (AGGFontFace)
+
+```rebol
+;Refinement       Gets                Sets                          Description
+/size             integer!            none                          "Size of the font data in bytes"
+```
