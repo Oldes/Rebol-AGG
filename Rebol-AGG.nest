@@ -144,6 +144,8 @@ cmake-agg: [
 		"-Dagg_USE_AGG2D:BOOL=ON"
 		"-Dagg_USE_AGG2D_FREETYPE:BOOL=ON" ;; ...when it uses FreeType (else win32_tt)
 		"-Dagg_BUILD_EXAMPLES=OFF"
+		"-Dagg_BUILD_PLATFORM=OFF"  ;; the windowing helper of the examples (X11 on Linux)...
+		"-Dagg_BUILD_CONTROLS=OFF"  ;; ...and their widgets
 	;- Above defined based on target
 		"$CMAKE_ARCH"
 	]
