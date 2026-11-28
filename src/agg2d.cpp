@@ -26,6 +26,14 @@
 //
 //----------------------------------------------------------------------------
 
+// AGG's headers mix size_t and 64-bit integers with int (harmless here). MSVC
+// reports such a warning where a template is instantiated - mostly at the end
+// of this file - so it is disabled for the whole file, not around the includes.
+#ifdef _MSC_VER
+#pragma warning(disable: 4244)  // conversion, possible loss of data
+#pragma warning(disable: 4267)  // conversion from 'size_t' to a smaller type
+#endif
+
 #include "agg2d.h"
 
 static const double g_approxScale = 2.0;
@@ -104,6 +112,7 @@ Agg2D::Agg2D() :
     m_fontAscent(0.0),
     m_fontDescent(0.0),
     m_fontCacheType(RasterFontCache),
+    m_hasFont(false),
 
     m_imageFilter(Bilinear),
     m_imageResample(NoResample),
@@ -967,7 +976,7 @@ void Agg2D::flipText(bool flip)
 }
 
 //------------------------------------------------------------------------
-void Agg2D::font(const char* fontName,
+bool Agg2D::font(const char* fontName,
                  double height,
                  bool bold,
                  bool italic,
@@ -979,7 +988,8 @@ void Agg2D::font(const char* fontName,
     m_fontCacheType = ch;
 
 #ifdef AGG2D_USE_FREETYPE
-    m_fontEngine.load_font(fontName,
+    // NOTE: a font which failed to load used to be ignored
+    m_hasFont = m_fontEngine.load_font(fontName,
                            0,
                            (ch == VectorFontCache) ?
                                 agg::glyph_ren_outline :
@@ -989,7 +999,7 @@ void Agg2D::font(const char* fontName,
 #else
     m_fontEngine.hinting(m_textHints);
 
-    m_fontEngine.create_font(fontName,
+    m_hasFont = m_fontEngine.create_font(fontName,
                              (ch == VectorFontCache) ?
                                 agg::glyph_ren_outline :
                                 agg::glyph_ren_agg_gray8,
@@ -998,6 +1008,7 @@ void Agg2D::font(const char* fontName,
                               bold ? 700 : 400,
                               italic);
 #endif
+    return m_hasFont;
 }
 
 

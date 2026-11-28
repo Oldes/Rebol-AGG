@@ -464,11 +464,13 @@ public:
     // Text
     //-----------------------
     void   flipText(bool flip);
-    void   font(const char* fileName, double height,
+    // Returns false when the font cannot be loaded; there is no font then.
+    bool   font(const char* fileName, double height,
                 bool bold = false,
                 bool italic = false,
                 FontCacheType ch = RasterFontCache,
                 double angle = 0.0);
+    bool   hasFont() const { return m_hasFont; }
     double fontHeight() const;
     void   fontHeight(double height);
     void   textAlignment(TextAlignment alignX, TextAlignment alignY);
@@ -674,6 +676,7 @@ private:
     double                          m_fontAscent;
     double                          m_fontDescent;
     FontCacheType                   m_fontCacheType;
+    bool                            m_hasFont;   // the last `font` was loaded
 
     ImageFilter                     m_imageFilter;
     ImageResample                   m_imageResample;

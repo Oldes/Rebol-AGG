@@ -21,10 +21,13 @@ extern "C" {
 #include "agg-utils.h"
 }
 
-#ifdef _WIN32
-#pragma warning(push)
-#pragma warning(disable: 4244)  // Disable C4244: conversion possible loss of data
-#pragma warning(disable: 4267)  // Disable C4267: conversion from 'size_t' to 'unsigned int'
+// AGG's headers mix size_t and 64-bit integers with int (harmless here). MSVC
+// reports such a warning where a template is instantiated - mostly at the end
+// of the including file - so it stays disabled for the rest of it (push/pop
+// around the includes would not cover that).
+#ifdef _MSC_VER
+#pragma warning(disable: 4244)  // conversion, possible loss of data
+#pragma warning(disable: 4267)  // conversion from 'size_t' to a smaller type
 #endif
 
 // reb-ext-common.h defines `trace(str)` as a function-like macro (empty
@@ -57,10 +60,6 @@ typedef agg::font_engine_freetype_int32 FontEngine;
 #else
 #include "agg_font_win32_tt.h"
 typedef agg::font_engine_win32_tt_int32 FontEngine;
-#endif
-
-#ifdef _WIN32
-#pragma warning(pop)
 #endif
 
 #pragma pop_macro("trace")

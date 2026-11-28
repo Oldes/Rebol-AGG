@@ -323,14 +323,14 @@ push: [
 
 ;- Text ------------------------------------------------------------------------
 font: [
-    "Load a font from a file (TrueType, OpenType, ...)"
+    "Load a font from a file (TrueType, OpenType, ...); invalid when it cannot be loaded"
     source [
         file!   "Font file, relative to the current directory"
         string! "Font file as a local path"
     ]
 ]
 text: [
-    "Draw text at position with optional height"
+    "Draw text at position with optional height; invalid without a font (see `font`)"
     position [pair! "X/Y coordinates"]
     height [number! "Font height in pixels" optional]
     content [string! "Text to render"]

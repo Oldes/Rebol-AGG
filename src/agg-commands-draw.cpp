@@ -901,7 +901,7 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
                 // its Rebol form, which is not a local path on Windows.
                 REBSER *path = RL_TO_LOCAL_PATH(&arg[0], type == RXT_FILE, TRUE);
                 if (!path) goto error;
-                gc->font(SERIES_TEXT(path), 14, false, false, Agg2D::VectorFontCache);
+                if (!gc->font(SERIES_TEXT(path), 14, false, false, Agg2D::VectorFontCache)) goto error;
             }
             else goto error;
             break;
@@ -917,6 +917,7 @@ static bool process_draw(Agg2D *gc, REBSER *cmds, REBCNT index) {
             else {index--;} // revert optional
             RESOLVE_ARG(2)      /// Text to render
             if (type == RXT_STRING) {
+                if (!gc->hasFont()) goto error; // no font loaded
                 // Formed from its position, as UTF-8.
                 // NOTE: it used to be drawn from the head of its series.
                 REBSER *str = (REBSER*)RL_MAKE_STRING(64, FALSE);

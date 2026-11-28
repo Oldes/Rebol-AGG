@@ -1140,6 +1140,7 @@ group "draw: error recovery"
 ;;=============================================================================
 group "draw: text"
 ;;=============================================================================
+thrown: func [code [block!] /local e] [all [error? e: try code  form e]]
 ;; Needs a font - the first one found of these.
 test-font: none
 foreach f [
@@ -1187,6 +1188,28 @@ either test-font [
 	]
 	--test-- "a font as a local path string at its position" [
 		(text-ink test-font) == (text-ink next join "X" to-local-file test-font)
+	]
+	;; NOTE: a font which could not be loaded, and a text without a font, used
+	;; to draw nothing without a word - not even with a higher log level.
+	agg/set-log-level 2
+	--test-- "a missing font file is an error" [
+		m: thrown [draw 40x40 [font %no-such-font.ttf]]
+		all [string? m  find m "font"  true]
+	]
+	--test-- "a text without a font is an error" [
+		m: thrown [draw 40x40 [pen off fill 0.0.0 text 5x30 24 "A"]]
+		all [string? m  find m "text"  true]
+	]
+	--test-- "a text with a font is no error" [
+		image? draw 40x40 compose [font (test-font) text 5x30 24 "A"]
+	]
+	agg/set-log-level 0
+	--test-- "silent: a text without a font is skipped" [
+		image? draw 40x40 [text 5x30 24 "A" pen off fill 255.0.0 box 0x0 4x4]
+	]
+	--test-- "silent: no font after a font which failed" [
+		;; not the one loaded before it either
+		0 == ink draw 40x40 compose [pen off fill 0.0.0 font (test-font) font %no-such-font.ttf text 5x30 24 "A"]
 	]
 ][
 	--skip-- "text: no font found"
