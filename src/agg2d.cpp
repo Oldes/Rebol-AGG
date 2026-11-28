@@ -1666,23 +1666,16 @@ void Agg2D::drawGradient(GradientFunctionType& gradientFunction, bool asFill)
     typedef agg::span_interpolator_linear<agg::trans_affine> InterpolatorType;
     typedef agg::span_allocator<Agg2D::ColorType> SpanAllocatorType;
     typedef agg::span_gradient<Agg2D::ColorType, InterpolatorType, GradientFunctionType, GradientArray> GradientSpan;
-//    agg::trans_affine matrix;
-//    matrix.translate(200,200);
-//    
-//    agg::trans_affine invertMatrix(m_fillGradientMatrix);
-//    m_fillGradientMatrix *= agg::trans_affine_translation(200, 200);
-//    invertMatrix.invert();
-//    InterpolatorType interpolator(m_fillGradientMatrix);
-    
     SpanAllocatorType sa;
-    if (asFill) {
-        GradientSpan sg(m_fillGradientInterpolator, gradientFunction, m_fillGradient, m_fillGradientD1, m_fillGradientD2);
+    GradientSpan sg = asFill
+        ? GradientSpan(m_fillGradientInterpolator, gradientFunction, m_fillGradient, m_fillGradientD1, m_fillGradientD2)
+        : GradientSpan(m_lineGradientInterpolator, gradientFunction, m_lineGradient, m_lineGradientD1, m_lineGradientD2);
+    // In the blend mode, like the solid colors.
+    // NOTE: the blend mode used to be ignored by the gradients.
+    if (m_blendMode == BlendAlpha)
         agg::render_scanlines_aa(m_rasterizer, m_scanline, m_renBase, sa, sg);
-    } else {
-        GradientSpan sg(m_lineGradientInterpolator, gradientFunction, m_lineGradient, m_lineGradientD1, m_lineGradientD2);
-        agg::render_scanlines_aa(m_rasterizer, m_scanline, m_renBase, sa, sg);
-    }
-    //agg::render_scanlines_aa(m_rasterizer, m_scanline, m_renBase, sa, sg);
+    else
+        agg::render_scanlines_aa(m_rasterizer, m_scanline, m_renBaseComp, sa, sg);
 }
 
 

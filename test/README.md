@@ -338,30 +338,30 @@ draw 480x480 [
     blend 'xor              image :gnome 0x0
     translate 280x0
     blend 'source-copy      image :fish  0x0
-    blend 'add              image :gnome 0x0
+    blend 'plus             image :gnome 0x0
     translate 280x0
     blend 'source-copy      image :fish  0x0
-    blend 'multiply         image :gnome 0x0
+    blend 'minus            image :gnome 0x0
 
     translate -560x280
     blend 'source-copy      image :fish  0x0
-    blend 'screen           image :gnome 0x0
+    blend 'modulate         image :gnome 0x0
     translate 280x0
+    blend 'source-copy      image :fish  0x0
+    blend 'multiply         image :gnome 0x0
+    translate 280x0
+    blend 'source-copy      image :fish  0x0
+    blend 'screen           image :gnome 0x0
+
+    translate -560x280
     blend 'source-copy      image :fish  0x0
     blend 'overlay          image :gnome 0x0
     translate 280x0
     blend 'source-copy      image :fish  0x0
     blend 'darken           image :gnome 0x0
-
-    translate -560x280
+    translate 280x0
     blend 'source-copy      image :fish  0x0
     blend 'lighten          image :gnome 0x0
-    translate 280x0
-    blend 'source-copy      image :fish  0x0
-    blend 'color-dodge      image :gnome 0x0
-    translate 280x0
-    blend 'source-copy      image :fish  0x0
-    blend 'color-burn       image :gnome 0x0
 ]
 ```
 ![](assets/gen/image-blend-2.png)
@@ -374,15 +374,31 @@ draw 480x480 [
     translate 30x30
     scale 0.5
     blend 'source-copy      image :fish  0x0
-    blend 'hard-light       image :gnome 0x0
+    blend 'color-dodge      image :gnome 0x0
     translate 280x0
+    blend 'source-copy      image :fish  0x0
+    blend 'color-burn       image :gnome 0x0
+    translate 280x0
+    blend 'source-copy      image :fish  0x0
+    blend 'linear-burn      image :gnome 0x0
+
+    translate -560x280
+    blend 'source-copy      image :fish  0x0
+    blend 'linear-light     image :gnome 0x0
+    translate 280x0
+    blend 'source-copy      image :fish  0x0
+    blend 'pin-light        image :gnome 0x0
+    translate 280x0
+    blend 'source-copy      image :fish  0x0
+    blend 'hard-light       image :gnome 0x0
+
+    translate -560x280
     blend 'source-copy      image :fish  0x0
     blend 'soft-light       image :gnome 0x0
     translate 280x0
     blend 'source-copy      image :fish  0x0
     blend 'difference       image :gnome 0x0
-
-    translate -560x280
+    translate 280x0
     blend 'source-copy      image :fish  0x0
     blend 'exclusion        image :gnome 0x0
 ]
@@ -1026,6 +1042,40 @@ draw 480x480 [
 ]
 ```
 ![](assets/gen/image-fill.png)
+
+
+### Blend modes
+```rebol
+draw 480x480 [
+    ;; a gray ramp blended onto colors (the first two rows are the modes like in Blend2D)
+    pen off
+    fill linear 255.40.40 255.220.40 40.200.90 40.120.255 0x0 480x0
+    fill-all
+    font :noto
+    translate 0x5
+    fill linear 0.0.0 255.255.255 0x0 0x120
+    blend 'plus         circle 80x60 55
+    blend 'minus        circle 240x60 55
+    blend 'modulate     circle 400x60 55
+    translate 0x160
+    fill linear 0.0.0 255.255.255 0x0 0x120
+    blend 'linear-burn  circle 80x60 55
+    blend 'linear-light circle 240x60 55
+    blend 'pin-light    circle 400x60 55
+    translate 0x160
+    fill linear 0.0.0 255.255.255 0x0 0x120
+    blend 'multiply     circle 80x60 55
+    blend 'screen       circle 240x60 55
+    blend 'overlay      circle 400x60 55
+    blend none
+    reset-matrix
+    fill 0.0.0
+    text 54x148 16 "plus"         text 214x148 16 "minus"        text 362x148 16 "modulate"
+    text 36x308 16 "linear-burn"  text 194x308 16 "linear-light" text 362x308 16 "pin-light"
+    text 46x468 16 "multiply"     text 214x468 16 "screen"       text 370x468 16 "overlay"
+]
+```
+![](assets/gen/blend-modes.png)
 
 
 ### Text vectorial

@@ -1052,6 +1052,90 @@ grey: [pen off fill 128.128.128 box 0x0 4x4]
 	d: draw 8x8 [clear-all clip 0x0 4x4 push [clip none] pen off fill 255.0.0 fill-all]
 	all [255 == pa d 1 1  0 == pa d 6 6]
 ]
+;;=============================================================================
+group "draw: blend modes of Blend2D"
+;;=============================================================================
+;; The modes which AGG did not have, so that the names are the same as in the
+;; Blend2D extension. On opaque colors (0-255):
+;;   plus: S + D, minus: D - S, modulate: S * D, linear-burn: S + D - 1,
+;;   linear-light: D + 2S - 1, pin-light: min(D, 2S) or max(D, 2S - 1)
+
+blended: func [dst src mode /local d] [
+	d: draw 4x4 compose [pen off fill (dst) box 0x0 4x4 blend (mode) fill (src) box 0x0 4x4]
+	px d 2 2
+]
+dst: 200.100.50
+--test-- "blend plus" [
+	near?/within blended dst 128.128.128 'plus 255.228.178 2
+]
+--test-- "plus is add" [
+	(blended dst 60.60.60 'plus) == blended dst 60.60.60 'add
+]
+--test-- "blend minus" [
+	near?/within blended dst 128.60.20 'minus 72.40.30 2
+]
+--test-- "blend modulate" [
+	near?/within blended dst 128.128.128 'modulate 100.50.25 2
+]
+--test-- "blend linear-burn" [
+	near?/within blended dst 128.200.255 'linear-burn 73.45.50 2
+]
+--test-- "blend linear-light" [
+	near?/within blended dst 200.60.128 'linear-light 255.0.51 2
+]
+--test-- "blend pin-light" [
+	all [
+		true == near?/within blended dst 60.60.60 'pin-light 120.100.50 2    ;; dark: min
+		true == near?/within blended dst 255.255.200 'pin-light 255.255.145 2 ;; light: max
+	]
+]
+--test-- "linear-burn onto a transparent image is the source" [
+	d: draw 4x4 [clear-all blend linear-burn pen off fill 255.0.0 box 0x0 4x4]
+	all [(px d 2 2) == 255.0.0  255 == pa d 2 2]
+]
+--test-- "modulate is limited to the shape" [
+	d: draw 8x8 [pen off fill dst box 0x0 8x8 blend modulate fill 128.128.128 box 0x0 4x8]
+	all [
+		true == near?/within (px d 2 4) 100.50.25 2
+		(px d 6 4) == dst
+	]
+]
+;; NOTE: AGG's source-atop computed the blue channel from the destination's
+;; green, so a blue destination got darker.
+--test-- "blend source-atop" [
+	d: draw 4x4 [
+		pen off fill 40.120.255 box 0x0 4x4
+		blend source-atop fill 255.0.0.128 box 0x0 4x4
+	]
+	near?/within (px d 2 2) 147.60.127 2
+]
+--test-- "source-atop keeps the destination where the source is transparent" [
+	d: draw 4x4 [
+		pen off fill 40.120.255 box 0x0 4x4
+		blend source-atop fill 255.0.0.0 box 0x0 4x4
+	]
+	(px d 2 2) == 40.120.255
+]
+;; NOTE: gradients used to be drawn ignoring the blend mode.
+--test-- "a gradient fill is drawn in the blend mode" [
+	d: draw 4x4 [
+		pen off fill 128.128.128 box 0x0 4x4
+		blend multiply fill linear 128.128.128 128.128.128 0x0 4x0 box 0x0 4x4
+	]
+	near?/within (px d 2 2) 64.64.64 2
+]
+--test-- "a gradient pen is drawn in the blend mode" [
+	d: draw 8x8 [
+		pen off fill 128.128.128 box 0x0 8x8 fill off
+		blend multiply pen linear 128.128.128 128.128.128 0x0 8x0 line-width 4 line 0x4 8x4
+	]
+	near?/within (px d 4 4) 64.64.64 2
+]
+--test-- "modulate's antialiased edge is between" [
+	d: draw 8x8 [pen off fill dst box 0x0 8x8 blend modulate fill 0.0.0 box 0x0 4.5x8]
+	c: px d 4 4
+	all [c/1 > 60  c/1 < 140]
+]
 
 ;;=============================================================================
 group "shape: path commands"

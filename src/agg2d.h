@@ -64,6 +64,122 @@
 #include <vector>
 #include <math.h>
 
+// Compositing modes which AGG does not have (as in Blend2D), numbered after
+// AGG's own comp_op_e values.
+enum Agg2DCompOpExtra
+{
+    comp_op_minus = agg::end_of_comp_op_e + 1, // +1: end_of_comp_op_e is BlendAlpha
+    comp_op_modulate,
+    comp_op_linear_burn,
+    comp_op_linear_light,
+    comp_op_pin_light,
+    end_of_comp_op_extra
+};
+
+// The extra modes, on premultiplied colors. The result with the full source
+// is mixed with the destination by the coverage, so the edges of the shapes
+// are antialiased the same way whatever the mode is.
+template<class ColorT, class Order>
+struct comp_op_rgba_extra : agg::blender_base<ColorT, Order>
+{
+    typedef typename ColorT::value_type value_type;
+    using agg::blender_base<ColorT, Order>::get;
+    using agg::blender_base<ColorT, Order>::set;
+
+    static AGG_INLINE double linear_light(double s, double d, double sa, double da)
+    {
+        // Dca.Sa + 2.Sca.Da - Sa.Da, kept in 0..Sa.Da
+        double v = d * sa + 2 * s * da - sa * da;
+        return agg::sd_min(agg::sd_max(v, 0.0), sa * da);
+    }
+    static AGG_INLINE double pin_light(double s, double d, double sa, double da)
+    {
+        return (2 * s <= sa) ? agg::sd_min(d * sa, 2 * s * da)
+                             : agg::sd_max(d * sa, 2 * s * da - sa * da);
+    }
+
+    static AGG_INLINE void blend_pix(unsigned op, value_type* p,
+        value_type r, value_type g, value_type b, value_type a, agg::cover_type cover)
+    {
+        agg::rgba s = get(r, g, b, a);
+        if (cover == agg::cover_none || (s.a <= 0 && op != comp_op_modulate)) return;
+        agg::rgba d = get(p);
+        agg::rgba o;
+        double sada = s.a * d.a;
+        switch (op) {
+        case comp_op_minus:        // Dca' = Dca - Sca, Da' = Sa + Da - Sa.Da
+            o.a = s.a + d.a - sada;
+            o.r = d.r - s.r;
+            o.g = d.g - s.g;
+            o.b = d.b - s.b;
+            break;
+        case comp_op_modulate:     // Dca' = Sca.Dca, Da' = Sa.Da
+            o.a = sada;
+            o.r = s.r * d.r;
+            o.g = s.g * d.g;
+            o.b = s.b * d.b;
+            break;
+        case comp_op_linear_burn:  // Dca' = Sca + Dca - Sa.Da, Da' = Sa + Da - Sa.Da
+            o.a = s.a + d.a - sada;
+            o.r = s.r + d.r - sada;
+            o.g = s.g + d.g - sada;
+            o.b = s.b + d.b - sada;
+            break;
+        case comp_op_linear_light:
+        case comp_op_pin_light:    // f(Sca, Dca) + Sca.(1 - Da) + Dca.(1 - Sa)
+            {
+                double (*f)(double, double, double, double) =
+                    (op == comp_op_pin_light) ? pin_light : linear_light;
+                o.a = s.a + d.a - sada;
+                o.r = f(s.r, d.r, s.a, d.a) + s.r * (1 - d.a) + d.r * (1 - s.a);
+                o.g = f(s.g, d.g, s.a, d.a) + s.g * (1 - d.a) + d.g * (1 - s.a);
+                o.b = f(s.b, d.b, s.a, d.a) + s.b * (1 - d.a) + d.b * (1 - s.a);
+            }
+            break;
+        default:
+            return;
+        }
+        agg::clip(o);
+        if (cover < agg::cover_full) {
+            double k = double(cover) / agg::cover_full;
+            o.r = d.r + (o.r - d.r) * k;
+            o.g = d.g + (o.g - d.g) * k;
+            o.b = d.b + (o.b - d.b) * k;
+            o.a = d.a + (o.a - d.a) * k;
+        }
+        set(p, o);
+    }
+};
+
+// AGG's compositing adaptors, extended with the modes above.
+template<class ColorT, class Order>
+struct comp_op_adaptor_rgba_ext : agg::comp_op_adaptor_rgba<ColorT, Order>
+{
+    typedef typename ColorT::value_type value_type;
+    static AGG_INLINE void blend_pix(unsigned op, value_type* p,
+        value_type r, value_type g, value_type b, value_type a, agg::cover_type cover)
+    {
+        if (op < agg::end_of_comp_op_e)
+            agg::comp_op_adaptor_rgba<ColorT, Order>::blend_pix(op, p, r, g, b, a, cover);
+        else
+            comp_op_rgba_extra<ColorT, Order>::blend_pix(op, p,
+                ColorT::multiply(r, a), ColorT::multiply(g, a), ColorT::multiply(b, a), a, cover);
+    }
+};
+template<class ColorT, class Order>
+struct comp_op_adaptor_rgba_pre_ext : agg::comp_op_adaptor_rgba_pre<ColorT, Order>
+{
+    typedef typename ColorT::value_type value_type;
+    static AGG_INLINE void blend_pix(unsigned op, value_type* p,
+        value_type r, value_type g, value_type b, value_type a, agg::cover_type cover)
+    {
+        if (op < agg::end_of_comp_op_e)
+            agg::comp_op_adaptor_rgba_pre<ColorT, Order>::blend_pix(op, p, r, g, b, a, cover);
+        else
+            comp_op_rgba_extra<ColorT, Order>::blend_pix(op, p, r, g, b, a, cover);
+    }
+};
+
 // A conic gradient over the full turn (AGG's gradient_conic is mirrored: it
 // goes from 0 to the end over a half turn, and back), repeated `repeat` times.
 // It starts on the x axis of the gradient space and goes clockwise (with y
@@ -93,9 +209,9 @@ class Agg2D
 #endif
     typedef agg::order_bgra ComponentOrder; // Platform dependent!
     typedef agg::blender_rgba<ColorType, ComponentOrder>             Blender;
-    typedef agg::comp_op_adaptor_rgba<ColorType, ComponentOrder>     BlenderComp;
+    typedef comp_op_adaptor_rgba_ext<ColorType, ComponentOrder>      BlenderComp;
     typedef agg::blender_rgba_pre<ColorType, ComponentOrder>         BlenderPre;
-    typedef agg::comp_op_adaptor_rgba_pre<ColorType, ComponentOrder> BlenderCompPre;
+    typedef comp_op_adaptor_rgba_pre_ext<ColorType, ComponentOrder>  BlenderCompPre;
 
     typedef agg::pixfmt_alpha_blend_rgba<Blender, agg::rendering_buffer>         PixFormat;
     typedef agg::pixfmt_custom_blend_rgba<BlenderComp, agg::rendering_buffer>    PixFormatComp;
@@ -313,6 +429,11 @@ public:
         BlendSoftLight  = agg::comp_op_soft_light,
         BlendDifference = agg::comp_op_difference,
         BlendExclusion  = agg::comp_op_exclusion,
+        BlendMinus      = comp_op_minus,
+        BlendModulate   = comp_op_modulate,
+        BlendLinearBurn = comp_op_linear_burn,
+        BlendLinearLight= comp_op_linear_light,
+        BlendPinLight   = comp_op_pin_light,
     };
 
     enum Direction
